@@ -7,7 +7,7 @@
   "codeowners": [
     "@Developer-Simon"
   ],
-  "config_flow": false,
+  "config_flow": true,
   "documentation": "https://github.com/Developer-Simon/ha-advanced-device",
   "integration_type": "device",
   "iot_class": "calculated",
