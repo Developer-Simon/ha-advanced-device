@@ -23,6 +23,10 @@ Advanced Device reads the plug's power draw and tells you whether the appliance 
 
 The original plug switch is hidden, so the new device is the only one you control. Program detection is not part of this integration. For washing programs and remaining time, link a [WashData](https://github.com/3dg1luk43/ha_washdata) device; Advanced Device then follows its cycles.
 
+The device page after setup, here with German entity names:
+
+<img src="https://raw.githubusercontent.com/Developer-Simon/ha-advanced-device/main/docs/assets/ConfiguredDevice.png" alt="Device page of a configured Advanced Device" width="640">
+
 ## Installation
 
 [![Open your Home Assistant instance and open this repository in the HACS Integration category.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Developer-Simon&repository=ha-advanced-device&category=integration)

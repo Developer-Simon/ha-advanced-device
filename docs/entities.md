@@ -5,6 +5,10 @@ nav_order: 3
 
 # Entities
 
+A configured device with a power sensor, shown with German entity names:
+
+<img src="assets/ConfiguredDevice.png" alt="Device page of a configured Advanced Device" width="640">
+
 All entities belong to the device of the config entry. Entity IDs are derived from the device name.
 
 | Key | Platform | Condition | Notes |
