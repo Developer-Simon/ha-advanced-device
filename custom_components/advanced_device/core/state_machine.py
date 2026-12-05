@@ -9,6 +9,8 @@ stubbed and arrive in part B.
 
 from __future__ import annotations
 
+import math
+
 from .cycle import CycleResult, CycleTracker, OperatingCounter
 from .model import (
     Action,
@@ -29,6 +31,40 @@ _BAND_STATUS: dict[Band, Status] = {
 }
 
 _MAX_REENABLES = 3
+_LAST_CYCLE_KEYS = ("duration_s", "energy_kwh", "cost", "end")
+
+
+def _as_float(value: object, default: float | None = None) -> float | None:
+    try:
+        result = float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError, OverflowError):
+        return default
+    return result if math.isfinite(result) else default
+
+
+def _as_int(value: object, default: int) -> int:
+    try:
+        return int(value)  # type: ignore[call-overload]
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
+def _parse_last_cycle(value: object) -> CycleResult | None:
+    if not isinstance(value, dict) or any(k not in value for k in _LAST_CYCLE_KEYS):
+        return None
+    end = _as_float(value["end"])
+    duration = _as_float(value["duration_s"])
+    energy = _as_float(value["energy_kwh"])
+    if end is None or duration is None or energy is None:
+        return None
+    cost = None if value["cost"] is None else _as_float(value["cost"])
+    if value["cost"] is not None and cost is None:
+        return None
+    return CycleResult(
+        start=end - duration, end=end, duration_s=duration, energy_kwh=energy, cost=cost
+    )
+
+
 _PAUSED_WASHDATA_STATES = frozenset({"paused", "user_paused"})
 _RELEASE_WASHDATA_STATES = frozenset({"finished", "clean", "off", "idle"})
 _BLOCK_WASHDATA_STATES = frozenset({"running", "paused", "user_paused", "ending", "anti_wrinkle"})
@@ -68,6 +104,8 @@ class DeviceMachine:
         self._counter.flush(ts)
         if state is self._plug:
             return []
+        if state is not PlugState.ON:
+            self._feed_gap(ts)
         self._plug = state
         self._sync_counting(ts)
         if state is not PlugState.ON:
@@ -95,12 +133,16 @@ class DeviceMachine:
         self._reenable_count = 0
         self._auto_off_fired = False
         self._set_status(ts, Status.OFF if state is PlugState.OFF else Status.UNAVAILABLE)
+        if self._cfg.washdata:
+            return []
         return self._end_cycle(ts)
 
     def on_power(self, ts: float, watts: float | None) -> list[Action]:
         self._counter.flush(ts)
         self._check_cycle_too_long(ts)
         self._power_missing = watts is None
+        if watts is None:
+            self._feed_gap(ts)
         if watts is None and self._shutting_down:
             self._shutdown_at = None
         if watts is None or not self._sensing():
@@ -227,29 +269,21 @@ class DeviceMachine:
         }
 
     def restore(self, data: dict, now: float) -> None:
-        if data.get("version") != 1:
+        if not isinstance(data, dict) or data.get("version") != 1:
             return
-        lock_until = data.get("lock_until")
-        if data.get("lock_active", False) and (lock_until is None or lock_until > now):
+        lock_until = _as_float(data.get("lock_until"))
+        if data.get("lock_active") is True and (lock_until is None or lock_until > now):
             self._lock = True
             self._lock_until = lock_until
         else:
             self._lock = False
             self._lock_until = None
-        self._cycles_total = int(data.get("cycles_total", 0))
-        last = data.get("last_cycle")
-        if last:
-            end = float(last["end"])
-            duration = float(last["duration_s"])
-            self._last_cycle = CycleResult(
-                start=end - duration,
-                end=end,
-                duration_s=duration,
-                energy_kwh=float(last["energy_kwh"]),
-                cost=last.get("cost"),
-            )
-        self._counter.total_s = float(data.get("operating_s_total", 0.0))
-        self._counter.since_maintenance_s = float(data.get("operating_s_since_maintenance", 0.0))
+        self._cycles_total = max(0, _as_int(data.get("cycles_total"), 0))
+        self._last_cycle = _parse_last_cycle(data.get("last_cycle"))
+        self._counter.total_s = _as_float(data.get("operating_s_total"), 0.0) or 0.0
+        self._counter.since_maintenance_s = (
+            _as_float(data.get("operating_s_since_maintenance"), 0.0) or 0.0
+        )
 
     def next_wakeup(self) -> float | None:
         times = [
@@ -370,7 +404,7 @@ class DeviceMachine:
         if not self._cfg.washdata:
             return None
         if self._washdata_state in _RELEASE_WASHDATA_STATES:
-            return True
+            return self._classifier.confirmed is not Band.RUNNING
         if self._washdata_state in _BLOCK_WASHDATA_STATES:
             return False
         return None
@@ -464,6 +498,10 @@ class DeviceMachine:
 
     def _sync_counting(self, ts: float) -> None:
         self._counter.set_counting(ts, self._counting_now())
+
+    def _feed_gap(self, ts: float) -> None:
+        if self._cycle.active:
+            self._cycle.add_power(ts, 0.0)
 
     def _start_cycle(self, ts: float) -> list[Action]:
         self._cycle.start(ts)

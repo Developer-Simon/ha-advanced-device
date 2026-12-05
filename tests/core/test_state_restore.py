@@ -66,3 +66,28 @@ def test_restore_last_cycle_round_trip(make):
     assert m2.last_cycle_end == m.last_cycle_end
     assert m2.last_cycle_energy_kwh == pytest.approx(m.last_cycle_energy_kwh)
     assert m2.last_cycle_cost == m.last_cycle_cost
+
+
+def test_restore_garbage_fields(make):
+    m = make()
+    m.restore(
+        {
+            "version": 1,
+            "lock_until": "x",
+            "lock_active": True,
+            "cycles_total": None,
+            "last_cycle": {"end": 5},
+            "operating_s_total": "abc",
+        },
+        now=0,
+    )
+    assert m.cycles_total == 0
+    assert m.last_cycle_end is None
+    assert m.operating_s_total == 0
+
+
+def test_restore_non_dict_is_ignored(make):
+    m = make()
+    m.restore("garbage", now=0)
+    assert m.cycles_total == 0
+    assert not m.lock_active
