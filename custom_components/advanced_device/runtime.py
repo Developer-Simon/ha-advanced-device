@@ -23,6 +23,7 @@ from .const import (
     CONF_POWER_ENTITY,
     CONF_PRE_ACTION,
     CONF_PRICE_ENTITY,
+    CONF_PROTECTION,
     CONF_SWITCH_ENTITY,
     DOMAIN,
 )
@@ -102,7 +103,10 @@ class AdvancedDeviceRuntime:
         if data:
             self.machine.restore(data.get("machine", {}), _now())
             protection = data.get("protection")
-            if isinstance(protection, bool):
+            option_unchanged = data.get("protection_option") == self.entry.options.get(
+                CONF_PROTECTION
+            )
+            if isinstance(protection, bool) and option_unchanged:
                 with contextlib.suppress(ValueError):
                     self.machine.set_protection(protection)
 
@@ -194,6 +198,7 @@ class AdvancedDeviceRuntime:
         return {
             "machine": self.machine.snapshot(),
             "protection": self.machine.protection,
+            "protection_option": self.entry.options.get(CONF_PROTECTION),
         }
 
     @callback

@@ -9,7 +9,7 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
-from custom_components.advanced_device.const import CONF_PRICE_ENTITY, DOMAIN
+from custom_components.advanced_device.const import CONF_PRICE_ENTITY, CONF_PROTECTION, DOMAIN
 
 SWITCH = "switch.plug"
 POWER = "sensor.plug_power"
@@ -99,3 +99,16 @@ async def test_price_feeds_cycle_cost(hass, entry, freezer):
     data = events[0].data
     assert data["energy_kwh"] > 0
     assert data["cost"] == pytest.approx(data["energy_kwh"] * 0.30)
+
+
+async def test_options_protection_change_wins_over_store(hass, entry):
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.machine.protection is False
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_PROTECTION: True})
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.machine.protection is True
