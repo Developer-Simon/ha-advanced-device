@@ -1,0 +1,17 @@
+{
+  "entity": {
+    "switch": {
+      "protection": {
+        "default": "mdi:shield-lock"
+      }
+    },
+    "sensor": {
+      "status": {
+        "default": "mdi:state-machine"
+      },
+      "shutdown_at": {
+        "default": "mdi:timer-off-outline"
+      }
+    }
+  }
+}

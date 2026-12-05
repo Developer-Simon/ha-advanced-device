@@ -1,0 +1,159 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add device",
+        "description": "Choose the plug and, optionally, a power sensor for the device.",
+        "data": {
+          "name": "Name",
+          "profile": "Device profile",
+          "switch_entity": "Plug switch",
+          "power_entity": "Power sensor (optional)",
+          "hide_original": "Hide original switch"
+        },
+        "data_description": {
+          "profile": "Starting values for thresholds and timings. They can be adjusted in the next step.",
+          "power_entity": "Without a power sensor, only on/off is tracked. No shutdown lock, no cycles.",
+          "hide_original": "Hide the original switch entity so only this device is used."
+        }
+      },
+      "power": {
+        "title": "Power thresholds",
+        "description": "Thresholds for standby, idle and running. Prefilled from the profile.",
+        "data": {
+          "standby_w": "Standby threshold (W)",
+          "standby_s": "Standby duration (s)",
+          "idle_s": "Idle duration (s)",
+          "running_w": "Running threshold (W)",
+          "running_s": "Running duration (s)",
+          "smoothing_s": "Smoothing window (s)"
+        },
+        "data_description": {
+          "standby_w": "Below this power the device counts as standby once the duration is reached. Must not be above the running threshold.",
+          "running_w": "Above this power the device counts as running once the duration is reached.",
+          "smoothing_s": "Short fluctuations within this window are smoothed out."
+        }
+      },
+      "protection": {
+        "title": "Shutdown lock",
+        "description": "Block switching off while the device is still running. Requires a standby threshold above 0 W.",
+        "data": {
+          "protection": "Enable shutdown lock",
+          "pre_action": "Action before switching off (optional)",
+          "delay_s": "Delay from standby to off (s)",
+          "max_wait_s": "Maximum wait (s, 0 = unlimited)",
+          "reenable": "Switch back on after external off",
+          "lock_default_min": "Default expiry of one-time lock (min, 0 = only by consumption)"
+        },
+        "data_description": {
+          "pre_action": "Script, button or input button that runs before the device is switched off.",
+          "max_wait_s": "Longest time a switch-off waits for standby. 0 waits indefinitely.",
+          "lock_default_min": "Default duration of a one-time lock. 0 means it only ends when the device consumes power again."
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure device",
+        "description": "Change the plug switch or the power sensor. The device is reloaded afterwards.",
+        "data": {
+          "switch_entity": "Plug switch",
+          "power_entity": "Power sensor (optional)"
+        }
+      }
+    },
+    "error": {
+      "standby_above_running": "The standby threshold must not be above the running threshold.",
+      "protection_needs_standby": "The shutdown lock needs a standby threshold above 0 W."
+    },
+    "abort": {
+      "already_configured": "This switch is already configured.",
+      "reconfigure_successful": "Device updated."
+    }
+  },
+  "selector": {
+    "profile": {
+      "options": {
+        "generic": "Generic",
+        "washing_machine": "Washing machine",
+        "dryer": "Dryer",
+        "dishwasher": "Dishwasher",
+        "pc": "PC",
+        "tv": "TV",
+        "printer": "Printer",
+        "coffee_machine": "Coffee machine"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Device settings",
+        "data": {
+          "profile": "Device profile",
+          "apply_profile": "Apply profile values to thresholds and protection",
+          "hide_original": "Hide original switch"
+        },
+        "data_description": {
+          "apply_profile": "Overwrites thresholds and shutdown lock with the values of the selected profile. Off: only the profile key changes."
+        }
+      },
+      "power": {
+        "title": "Power thresholds",
+        "description": "Thresholds for standby, idle and running.",
+        "data": {
+          "standby_w": "Standby threshold (W)",
+          "standby_s": "Standby duration (s)",
+          "idle_s": "Idle duration (s)",
+          "running_w": "Running threshold (W)",
+          "running_s": "Running duration (s)",
+          "smoothing_s": "Smoothing window (s)"
+        }
+      },
+      "protection": {
+        "title": "Shutdown lock",
+        "description": "Block switching off while the device is still running. Requires a standby threshold above 0 W.",
+        "data": {
+          "protection": "Enable shutdown lock",
+          "pre_action": "Action before switching off (optional)",
+          "delay_s": "Delay from standby to off (s)",
+          "max_wait_s": "Maximum wait (s, 0 = unlimited)",
+          "reenable": "Switch back on after external off",
+          "lock_default_min": "Default expiry of one-time lock (min, 0 = only by consumption)"
+        }
+      }
+    },
+    "error": {
+      "standby_above_running": "The standby threshold must not be above the running threshold.",
+      "protection_needs_standby": "The shutdown lock needs a standby threshold above 0 W."
+    }
+  },
+  "entity": {
+    "switch": {
+      "protection": {
+        "name": "Shutdown lock"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "off": "Off",
+          "starting": "Starting",
+          "on": "On",
+          "standby": "Standby",
+          "idle": "Idle",
+          "running": "Running",
+          "shutting_down": "Shutting down",
+          "unavailable": "Unavailable"
+        }
+      },
+      "shutdown_at": {
+        "name": "Shutdown at"
+      }
+    }
+  },
+  "exceptions": {
+    "protection_needs_standby": {
+      "message": "The shutdown lock needs a standby threshold above 0 W."
+    }
+  }
+}
