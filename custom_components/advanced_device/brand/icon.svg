@@ -1,9 +1,13 @@
 <svg viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
-  <title>Advanced Device — smart plug that becomes its own device</title>
-  <rect x="14" y="14" width="88" height="88" rx="18" fill="none" stroke="#1488c9" stroke-width="6"/>
-  <circle cx="58" cy="58" r="28" fill="none" stroke="#0f6da3" stroke-width="4"/>
-  <circle cx="47" cy="58" r="5" fill="#0f6da3"/>
-  <circle cx="69" cy="58" r="5" fill="#0f6da3"/>
-  <circle cx="96" cy="96" r="22" fill="#23b26b"/>
-  <path d="M84 98 L91 98 L95 87 L100 106 L104 96 L110 96" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <title>Advanced Device: smart plug with status ring and power scope</title>
+  <g fill="none" stroke-width="10" stroke-linecap="round">
+    <circle cx="58" cy="58" r="44" stroke="#8a96a3" stroke-dasharray="54.6 300" transform="rotate(95 58 58)"/>
+    <circle cx="58" cy="58" r="44" stroke="#f2a33a" stroke-dasharray="54.6 300" transform="rotate(189 58 58)"/>
+    <circle cx="58" cy="58" r="44" stroke="#23b26b" stroke-dasharray="54.6 300" transform="rotate(283 58 58)"/>
+  </g>
+  <circle cx="58" cy="58" r="28" fill="#1488c9"/>
+  <circle cx="47" cy="58" r="5.5" fill="#ffffff"/>
+  <circle cx="69" cy="58" r="5.5" fill="#ffffff"/>
+  <circle cx="98" cy="98" r="22" fill="#23b26b"/>
+  <path d="M86 100 L93 100 L97 89 L102 108 L106 98 L112 98" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
