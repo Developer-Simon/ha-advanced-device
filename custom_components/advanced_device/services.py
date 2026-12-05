@@ -20,7 +20,7 @@ ATTR_DEVICE_ID = "device_id"
 ATTR_DURATION = "duration"
 
 _DEVICE_SCHEMA = vol.Schema({vol.Required(ATTR_DEVICE_ID): vol.All(cv.ensure_list, [cv.string])})
-_LOCK_SCHEMA = _DEVICE_SCHEMA.extend({vol.Optional(ATTR_DURATION): cv.time_period})
+_LOCK_SCHEMA = _DEVICE_SCHEMA.extend({vol.Optional(ATTR_DURATION): cv.positive_time_period})
 
 
 def _runtimes_for(hass: HomeAssistant, device_ids: list[str]) -> list[AdvancedDeviceRuntime]:

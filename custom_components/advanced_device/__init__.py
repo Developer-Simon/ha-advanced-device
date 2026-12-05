@@ -7,6 +7,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
 
 from .const import (
@@ -64,6 +65,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: AdvancedDeviceConfigEnt
     reg_entry = ent_reg.async_get(switch)
     if reg_entry is not None and reg_entry.hidden_by == er.RegistryEntryHider.INTEGRATION:
         ent_reg.async_update_entity(switch, hidden_by=None)
+    ir.async_delete_issue(hass, DOMAIN, f"washdata_missing_{entry.entry_id}")
     await Store(hass, 1, f"{DOMAIN}.{entry.entry_id}").async_remove()
 
 

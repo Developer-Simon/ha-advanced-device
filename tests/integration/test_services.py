@@ -1,6 +1,7 @@
 """Actions of the integration: registration and device resolution."""
 
 import pytest
+import voluptuous as vol
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 
@@ -27,4 +28,15 @@ async def test_service_unknown_device(hass, entry, plug_device):
             )
         assert err.value.translation_key == "unknown_device"
         assert err.value.translation_placeholders == {"device_id": bad_id}
+    assert entry.runtime_data.machine.lock_active is False
+
+
+async def test_lock_duration_must_be_positive(hass, entry, plug_device):
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    own = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, entry.entry_id)})
+    with pytest.raises(vol.Invalid):
+        await hass.services.async_call(
+            DOMAIN, "lock_shutdown", {"device_id": [own.id], "duration": -5}, blocking=True
+        )
     assert entry.runtime_data.machine.lock_active is False

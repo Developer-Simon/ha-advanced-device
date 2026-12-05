@@ -1,5 +1,5 @@
 import pytest
-from core.model import PlugState, Status, SwitchPlug
+from core.model import FireEvent, PlugState, Status, SwitchPlug
 
 
 def test_restore_expired_lock_is_off(make):
@@ -91,3 +91,51 @@ def test_restore_non_dict_is_ignored(make):
     m.restore("garbage", now=0)
     assert m.cycles_total == 0
     assert not m.lock_active
+
+
+def test_restore_resumes_active_cycle(make):
+    m = make(min_cycle_s=0)
+    m.on_plug(0, PlugState.ON)
+    m.on_power(0, 1000)
+    m.on_tick(20)  # RUNNING, Zyklus beginnt bei 20
+    m.on_power(100, 1000)
+    snap = m.snapshot()
+    m2 = make(min_cycle_s=0)
+    m2.restore(snap, now=200)
+    assert m2.cycle_active
+    acts = m2.on_plug(200, PlugState.ON) + m2.on_power(200, 1000) + m2.on_tick(220)
+    assert FireEvent("cycle_started", {}) not in acts
+    m2.on_plug(300, PlugState.OFF)
+    assert m2.cycles_total == 1
+    assert m2.last_cycle_duration_s == 280  # ab dem ursprünglichen Start bei 20
+
+
+def test_restore_invalid_cycle_ignored(make):
+    m = make(min_cycle_s=0)
+    m.restore({"version": 1, "cycle": {"start": "x", "energy_ws": 1}}, now=0)
+    assert not m.cycle_active
+
+
+def test_no_reenable_on_first_plug_reading_after_restore(make):
+    # WashData owns the cycle, so the plug reading starts the switch-off check.
+    m = make(
+        washdata=True,
+        protection=True,
+        delay_s=30,
+        max_wait_s=600,
+        has_pre_action=True,
+        reenable_on_external_off=True,
+    )
+    m.on_washdata_cycle(0, True)
+    acts = m.on_plug(20, PlugState.OFF)
+    assert SwitchPlug(True) not in acts
+
+
+def test_washdata_cycle_not_persisted(make):
+    m = make(washdata=True, min_cycle_s=0)
+    m.on_plug(0, PlugState.ON)
+    m.on_washdata_cycle(5, True)
+    assert m.snapshot()["cycle"] is None
+    m2 = make(washdata=True, min_cycle_s=0)
+    m2.restore({"version": 1, "cycle": {"start": 5, "energy_ws": 0.0}}, now=10)
+    assert not m2.cycle_active

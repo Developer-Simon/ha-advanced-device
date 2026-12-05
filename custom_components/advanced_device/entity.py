@@ -6,7 +6,13 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import Entity
 
-from .const import CONF_MAINTENANCE_H, CONF_POWER_ENTITY, CONF_PRICE_ENTITY, DOMAIN
+from .const import (
+    CONF_MAINTENANCE_H,
+    CONF_POWER_ENTITY,
+    CONF_PRICE_ENTITY,
+    CONF_WASHDATA_ENTRY,
+    DOMAIN,
+)
 from .runtime import AdvancedDeviceConfigEntry
 
 
@@ -32,6 +38,8 @@ def expected_keys(entry: AdvancedDeviceConfigEntry) -> set[str]:
         if entry.options.get(CONF_PRICE_ENTITY):
             keys.add("last_cycle_cost")
     keys |= {"operating_hours", "operating_hours_since_maintenance"}
+    if entry.options.get(CONF_WASHDATA_ENTRY):
+        keys |= {"washdata_program", "washdata_time_remaining", "washdata_progress"}
     if float(entry.options.get(CONF_MAINTENANCE_H, 0)) > 0:
         keys |= {"maintenance_due", "reset_maintenance"}
     return keys

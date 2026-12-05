@@ -1,5 +1,7 @@
 """Shared fixtures for integration tests."""
 
+from unittest.mock import patch
+
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -134,3 +136,15 @@ def service_calls(hass):
 
     hass.bus.async_listen(EVENT_CALL_SERVICE, _record)
     return calls
+
+
+@pytest.fixture
+async def no_entry_setup(hass):
+    """Keep entry setup/unload mocked for the whole test, including the reload
+    that OptionsFlowWithReload schedules after the flow finishes."""
+    with (
+        patch("custom_components.advanced_device.async_setup_entry", return_value=True),
+        patch("custom_components.advanced_device.async_unload_entry", return_value=True),
+    ):
+        yield
+        await hass.async_block_till_done()

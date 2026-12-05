@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
-from homeassistant.const import STATE_ON, EntityCategory
+from homeassistant.const import STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN, EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -45,6 +45,15 @@ class AdvancedDeviceMainSwitch(AdvancedDeviceEntity, SwitchEntity):
     def is_on(self) -> bool:
         state = self.hass.states.get(self._switch_entity_id)
         return state is not None and state.state == STATE_ON
+
+    @property
+    def available(self) -> bool:
+        state = self.hass.states.get(self._switch_entity_id)
+        return (
+            super().available
+            and state is not None
+            and state.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)
+        )
 
     @property
     def icon(self) -> str | None:

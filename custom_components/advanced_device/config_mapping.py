@@ -20,6 +20,7 @@ from .const import (
     CONF_SMOOTHING_S,
     CONF_STANDBY_S,
     CONF_STANDBY_W,
+    CONF_WASHDATA_ENTRY,
     DEFAULT_LOCK_DEFAULT_MIN,
 )
 from .core.model import MachineConfig, PowerConfig
@@ -30,7 +31,8 @@ def build_machine_config(data: Mapping, options: Mapping) -> MachineConfig:
     """Build a MachineConfig from entry data and options.
 
     Power fields fall back to the selected profile. Protection is forced off
-    when the device has no power sensor.
+    when the device has no power sensor. WashData is requested by the
+    washdata_entry option; the runtime drops it if the entry is missing.
     """
     has_power = bool(data.get(CONF_POWER_ENTITY))
     profile = get_profile(options.get(CONF_PROFILE, "generic"))
@@ -65,4 +67,5 @@ def build_machine_config(data: Mapping, options: Mapping) -> MachineConfig:
         auto_off_s=auto_off_min * 60 if has_power else 0,
         max_cycle_s=max_cycle_min * 60 if has_power else 0,
         maintenance_interval_h=float(options.get(CONF_MAINTENANCE_H, 0)),
+        washdata=bool(options.get(CONF_WASHDATA_ENTRY)),
     )

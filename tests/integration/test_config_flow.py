@@ -2,6 +2,7 @@
 
 from unittest.mock import patch
 
+import pytest
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
@@ -13,6 +14,8 @@ from custom_components.advanced_device.core.profiles import PROFILES
 
 SWITCH = "switch.washer_plug"
 POWER = "sensor.washer_power"
+
+pytestmark = pytest.mark.usefixtures("no_entry_setup")
 
 
 def _user_input(**overrides):

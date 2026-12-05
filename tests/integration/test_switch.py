@@ -6,11 +6,17 @@ import pytest
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import async_fire_time_changed, async_mock_service
+from pytest_homeassistant_custom_component.common import (
+    async_capture_events,
+    async_fire_time_changed,
+    async_mock_service,
+)
 
 from custom_components.advanced_device.const import DOMAIN
 from custom_components.advanced_device.core.model import Status
 from custom_components.advanced_device.core.profiles import get_profile
+
+from .cycle_helpers import set_power
 
 SWITCH = "switch.plug"
 POWER = "sensor.plug_power"
@@ -135,3 +141,40 @@ async def test_custom_icon_overrides_profile(hass, entry):
 
     main = _eid(hass, entry, "switch", "main")
     assert hass.states.get(main).attributes["icon"] == "mdi:rocket"
+
+
+async def test_failed_switch_off_aborts_shutdown(hass, freezer, entry_protected):
+    entry = entry_protected
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "delay_s": 30})
+    hass.states.async_set(SWITCH, "on")
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    events = async_capture_events(hass, f"{DOMAIN}_shutdown_aborted")
+    await set_power(hass, freezer, 0.5, 90)
+    assert entry.runtime_data.machine.status == Status.STANDBY
+
+    async def _fail(call):
+        raise HomeAssistantError("switch unreachable")
+
+    hass.services.async_register("switch", "turn_off", _fail)
+    await entry.runtime_data.async_turn_off()
+    assert entry.runtime_data.machine.status == Status.SHUTTING_DOWN
+    await set_power(hass, freezer, 0.5, 40)
+
+    assert entry.runtime_data.machine.status == Status.STANDBY
+    assert events and events[-1].data["reason"] == "switch_failed"
+
+
+async def test_main_switch_unavailable_with_plug(hass, entry, plug_device):
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    main = _eid(hass, entry, "switch", "main")
+    assert hass.states.get(main).state != "unavailable"
+
+    hass.states.async_set(SWITCH, "unavailable")
+    await hass.async_block_till_done()
+    assert hass.states.get(main).state == "unavailable"
+
+    hass.states.async_set(SWITCH, "on")
+    await hass.async_block_till_done()
+    assert hass.states.get(main).state != "unavailable"

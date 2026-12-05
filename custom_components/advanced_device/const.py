@@ -27,6 +27,6 @@ CONF_AUTO_OFF_MIN = "auto_off_min"
 CONF_MAX_CYCLE_MIN = "max_cycle_min"
 CONF_MAINTENANCE_H = "maintenance_h"
 CONF_ICONS = "icons"
-CONF_WASHDATA_ENTRY = "washdata_entry"  # Platzhalter, Feld folgt mit ha_washdata (Task 17)
+CONF_WASHDATA_ENTRY = "washdata_entry"  # Options: entry_id of a ha_washdata config entry
 
 DEFAULT_LOCK_DEFAULT_MIN = 60

@@ -81,6 +81,12 @@ class BandClassifier:
     def tick(self, ts: float) -> Band | None:
         return self._confirm_if_due(ts)
 
+    def drop_pending(self) -> None:
+        """Forget an unconfirmed candidate (power gap). The confirmed band is kept."""
+        self._candidate = None
+        self._candidate_start = None
+        self.pending_until = None
+
     def reset(self) -> None:
         self.confirmed = None
         self.pending_until = None

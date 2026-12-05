@@ -85,3 +85,18 @@ def test_smoothing_settles_without_new_samples(make):
         now = m.next_wakeup()
 
     assert m.status is Status.STANDBY
+
+
+def test_plug_unavailable_blip_keeps_cycle(make):
+    m = make(min_cycle_s=0)
+    m.on_plug(0, PlugState.ON)
+    m.on_power(0, 50)
+    m.on_tick(20)
+    assert m.status is Status.RUNNING
+    assert m.cycle_active
+    acts = m.on_plug(100, PlugState.UNAVAILABLE)
+    assert m.cycle_active
+    assert all(getattr(a, "kind", None) != "cycle_finished" for a in acts)
+    assert m.on_plug(110, PlugState.ON) == []
+    assert m.status is Status.RUNNING
+    assert m.cycle_active

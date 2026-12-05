@@ -81,3 +81,34 @@ def test_turn_on_while_off_in_flight_switches_back_on(m_standby):
     m_standby.turn_off(100)
     m_standby.on_tick(130)
     assert m_standby.turn_on(131) == [SwitchPlug(True)]
+
+
+def test_no_shutdown_when_power_lost_with_pending_standby(m_running):
+    m = m_running
+    m.turn_off(30)
+    m.on_power(40, 1)  # Standby-Kandidat, frühestens bestätigt bei 100
+    m.on_power(50, None)  # Messwert weg
+    acts = []
+    for ts in range(100, 1001, 10):
+        acts += m.on_tick(ts)
+    assert SwitchPlug(False) not in acts
+    assert m.shutdown_at is None
+
+
+def test_turn_off_with_power_missing_takes_running_path(m_standby):
+    m = m_standby
+    m.on_power(50, None)
+    assert m.turn_off(60) == [RunPreAction()]
+    assert m.status is Status.SHUTTING_DOWN
+    assert m.shutdown_at is None
+
+
+def test_switch_failure_aborts_shutdown(m_standby):
+    m = m_standby
+    assert m.turn_off(100) == []
+    assert m.on_tick(130) == [SwitchPlug(False)]
+    acts = m.on_switch_failed(131, False)
+    assert FireEvent("shutdown_aborted", {"reason": "switch_failed"}) in acts
+    assert m.status is Status.STANDBY
+    assert m.shutdown_at is None
+    assert m.on_tick(500) == []

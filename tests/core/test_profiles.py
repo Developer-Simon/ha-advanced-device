@@ -31,3 +31,9 @@ def test_profile_consistent(key):
 
 def test_unknown_falls_back():
     assert get_profile("nope").key == "generic"
+
+
+@pytest.mark.parametrize("key", ["washing_machine", "dryer", "dishwasher"])
+def test_delayed_start_profiles_have_no_auto_off(key):
+    # A delayed start would be cut off by auto-off, so these profiles default to 0.
+    assert PROFILES[key].auto_off_s == 0
