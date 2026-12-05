@@ -116,7 +116,8 @@ def test_turn_on_clears_pending_reenable(m_running_reenable):
     m_running_reenable.on_plug(30, PlugState.OFF)  # re-enable pending
     m_running_reenable.turn_on(31)
     assert m_running_reenable.on_plug(32, PlugState.ON) == []
-    assert m_running_reenable.status is Status.STARTING
+    # Zyklus lief weiter, das bestätigte Band bleibt RUNNING (kein STARTING mehr)
+    assert m_running_reenable.status is Status.RUNNING
 
 
 def test_auto_off_not_rearmed_by_abort(make):
@@ -130,3 +131,19 @@ def test_auto_off_not_rearmed_by_abort(make):
     m.on_tick(410)  # max wait reached: shutdown aborted, back to standby
     assert m.status is Status.STANDBY
     assert SwitchPlug(False) not in m.on_tick(800) + m.on_tick(1500)
+
+
+def test_auto_off_not_while_power_missing(m_standby_autooff):
+    m = m_standby_autooff
+    m.on_power(100, None)
+    assert m.on_tick(400) == []  # Auto-Off wäre bei 360 fällig gewesen
+    assert m.on_tick(1000) == []
+
+
+def test_auto_off_restarts_after_power_returns(m_standby_autooff):
+    m = m_standby_autooff
+    m.on_power(100, None)
+    m.on_tick(400)
+    m.on_power(1000, 1)  # neue Standby-Phase beginnt mit dem bestätigenden Messwert
+    assert m.on_tick(1299) == []
+    assert m.on_tick(1300) == [SwitchPlug(False)]

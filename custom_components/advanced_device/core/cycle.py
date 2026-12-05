@@ -39,6 +39,18 @@ class CycleTracker:
     def started_at(self) -> float | None:
         return self._started_at
 
+    @property
+    def energy_ws(self) -> float:
+        return self._energy_ws
+
+    def resume(self, start: float, energy_ws: float, ts: float) -> None:
+        """Re-open a cycle that was active before a restart, without a start event."""
+        self._active = True
+        self._started_at = start
+        self._last_ts = ts
+        self._last_watts = 0.0
+        self._energy_ws = energy_ws
+
     def start(self, ts: float) -> bool:
         if self._active:
             return False

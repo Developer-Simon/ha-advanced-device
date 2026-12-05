@@ -22,7 +22,7 @@ from .model import (
     Status,
     SwitchPlug,
 )
-from .power import BandClassifier, PowerSmoother
+from .power import BandClassifier, PowerSmoother, band_for
 
 _BAND_STATUS: dict[Band, Status] = {
     Band.STANDBY: Status.STANDBY,
@@ -115,15 +115,28 @@ class DeviceMachine:
             self._last_raw = None
             self._settle_until = None
         if state is PlugState.ON:
+            self._expect_off = False
             if self._reenabling:
                 self._reenabling = False
                 return []
-            if not self._cfg.has_power or self._cfg.power.standby_w == 0:
+            if self._cycle.active:
+                # Plug blip: the cycle went on, so restore the band instead of STARTING.
+                self._set_status(ts, self._confirmed_status())
+            elif not self._cfg.has_power or self._cfg.power.standby_w == 0:
                 self._set_status(ts, Status.ON)
             else:
                 self._set_status(ts, Status.STARTING)
             return []
-        if state is PlugState.OFF and not self._expect_off and self._may_reenable():
+        if state is PlugState.UNAVAILABLE:
+            # A gap, not an end: the cycle, smoother and classifier survive it.
+            self._clear_shutdown()
+            self._expect_off = False
+            self._reenabling = False
+            self._reenable_count = 0
+            self._auto_off_fired = False
+            self._set_status(ts, Status.UNAVAILABLE)
+            return []
+        if not self._expect_off and self._may_reenable():
             self._reenable_count += 1
             self._reenabling = True
             return [
@@ -136,7 +149,7 @@ class DeviceMachine:
         self._reenabling = False
         self._reenable_count = 0
         self._auto_off_fired = False
-        self._set_status(ts, Status.OFF if state is PlugState.OFF else Status.UNAVAILABLE)
+        self._set_status(ts, Status.OFF)
         if self._cfg.washdata:
             return []
         return self._end_cycle(ts)
@@ -149,6 +162,8 @@ class DeviceMachine:
         self._settle_until = None
         if watts is None:
             self._feed_gap(ts)
+            self._standby_since = None
+            self._classifier.drop_pending()
         if watts is None and self._shutting_down:
             self._shutdown_at = None
         if watts is None or not self._sensing():
@@ -162,6 +177,13 @@ class DeviceMachine:
         self._last_smoothed = smoothed
         band = self._classifier.update(ts, smoothed)
         actions = self._on_confirmed(ts, band)
+        # A new standby phase starts only with a numeric reading in the standby band.
+        if (
+            self._status is Status.STANDBY
+            and self._standby_since is None
+            and band_for(smoothed, self._cfg.power) is Band.STANDBY
+        ):
+            self._standby_since = ts
         if self._cycle.active:
             self._cycle.add_power(ts, smoothed)
         return actions
@@ -236,6 +258,17 @@ class DeviceMachine:
     def reset_maintenance(self) -> None:
         self._counter.reset_maintenance()
 
+    def on_switch_failed(self, ts: float, wanted_on: bool) -> list[Action]:
+        if wanted_on:
+            self._reenabling = False
+            return []
+        self._expect_off = False
+        if not self._shutting_down:
+            return []
+        self._clear_shutdown()
+        self._set_status(ts, self._confirmed_status())
+        return [FireEvent("shutdown_aborted", {"reason": "switch_failed"})]
+
     def on_washdata_state(self, ts: float, state: str | None) -> list[Action]:
         self._washdata_state = state
         if not self._shutting_down or self._expect_off:
@@ -278,6 +311,9 @@ class DeviceMachine:
             },
             "operating_s_total": self._counter.total_s,
             "operating_s_since_maintenance": self._counter.since_maintenance_s,
+            "cycle": None
+            if not self._cycle.active or self._cycle.started_at is None
+            else {"start": self._cycle.started_at, "energy_ws": self._cycle.energy_ws},
         }
 
     def restore(self, data: dict, now: float) -> None:
@@ -296,6 +332,16 @@ class DeviceMachine:
         self._counter.since_maintenance_s = (
             _as_float(data.get("operating_s_since_maintenance"), 0.0) or 0.0
         )
+        self._restore_cycle(data.get("cycle"), now)
+
+    def _restore_cycle(self, value: object, now: float) -> None:
+        if not isinstance(value, dict):
+            return
+        start = _as_float(value.get("start"))
+        energy_ws = _as_float(value.get("energy_ws"))
+        if start is None or energy_ws is None or energy_ws < 0 or start > now:
+            return
+        self._cycle.resume(start, energy_ws, now)
 
     def _reevaluate_smoothed(self, ts: float) -> list[Action]:
         """Let the smoothed power settle towards the last raw reading without new samples."""
@@ -404,7 +450,7 @@ class DeviceMachine:
         self._last_smoothed = None
 
     def _on_confirmed(self, ts: float, band: Band | None) -> list[Action]:
-        if band is None:
+        if band is None or self._power_missing:
             return []
         return self._set_band(ts, band)
 
@@ -459,7 +505,10 @@ class DeviceMachine:
         if not self._protection or not self._sensing():
             return self._send_off()
         verdict = self._washdata_verdict()
-        standby_path = self._status is Status.STANDBY if verdict is None else verdict
+        if verdict is None:
+            standby_path = self._status is Status.STANDBY and not self._power_missing
+        else:
+            standby_path = verdict
         if standby_path:
             if self._cfg.delay_s <= 0:
                 return self._send_off()
@@ -587,6 +636,7 @@ class DeviceMachine:
             or self._auto_off_fired
             or self._status is not Status.STANDBY
             or self._plug is not PlugState.ON
+            or self._power_missing
             or self._standby_since is None
         ):
             return None

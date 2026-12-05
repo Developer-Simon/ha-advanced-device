@@ -1,5 +1,5 @@
 import pytest
-from core.model import PlugState, Status, SwitchPlug
+from core.model import FireEvent, PlugState, Status, SwitchPlug
 
 
 def test_restore_expired_lock_is_off(make):
@@ -91,3 +91,26 @@ def test_restore_non_dict_is_ignored(make):
     m.restore("garbage", now=0)
     assert m.cycles_total == 0
     assert not m.lock_active
+
+
+def test_restore_resumes_active_cycle(make):
+    m = make(min_cycle_s=0)
+    m.on_plug(0, PlugState.ON)
+    m.on_power(0, 1000)
+    m.on_tick(20)  # RUNNING, Zyklus beginnt bei 20
+    m.on_power(100, 1000)
+    snap = m.snapshot()
+    m2 = make(min_cycle_s=0)
+    m2.restore(snap, now=200)
+    assert m2.cycle_active
+    acts = m2.on_plug(200, PlugState.ON) + m2.on_power(200, 1000) + m2.on_tick(220)
+    assert FireEvent("cycle_started", {}) not in acts
+    m2.on_plug(300, PlugState.OFF)
+    assert m2.cycles_total == 1
+    assert m2.last_cycle_duration_s == 280  # ab dem ursprünglichen Start bei 20
+
+
+def test_restore_invalid_cycle_ignored(make):
+    m = make(min_cycle_s=0)
+    m.restore({"version": 1, "cycle": {"start": "x", "energy_ws": 1}}, now=0)
+    assert not m.cycle_active
