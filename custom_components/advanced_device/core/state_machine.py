@@ -30,6 +30,8 @@ _BAND_STATUS: dict[Band, Status] = {
 
 _MAX_REENABLES = 3
 _PAUSED_WASHDATA_STATES = frozenset({"paused", "user_paused"})
+_RELEASE_WASHDATA_STATES = frozenset({"finished", "clean", "off", "idle"})
+_BLOCK_WASHDATA_STATES = frozenset({"running", "paused", "user_paused", "ending", "anti_wrinkle"})
 
 
 class DeviceMachine:
@@ -182,16 +184,72 @@ class DeviceMachine:
 
     def on_washdata_state(self, ts: float, state: str | None) -> list[Action]:
         self._washdata_state = state
+        if not self._shutting_down or self._expect_off:
+            return []
+        verdict = self._washdata_verdict()
+        if verdict is False:
+            self._shutdown_at = None
+            return []
+        if verdict is True:
+            if self._cfg.delay_s <= 0:
+                return self._send_off()
+            self._shutdown_at = ts + self._cfg.delay_s
         return []
 
     def on_washdata_cycle(self, ts: float, started: bool) -> list[Action]:
-        raise NotImplementedError
+        self._counter.flush(ts)
+        self._check_cycle_too_long(ts)
+        if not self._cfg.washdata:
+            return []
+        if started:
+            if self._cycle.active:
+                return []
+            return self._start_cycle(ts)
+        return self._end_cycle(ts)
 
     def snapshot(self) -> dict:
-        raise NotImplementedError
+        last = self._last_cycle
+        return {
+            "version": 1,
+            "lock_until": self._lock_until,
+            "lock_active": self._lock,
+            "cycles_total": self._cycles_total,
+            "last_cycle": None
+            if last is None
+            else {
+                "duration_s": last.duration_s,
+                "energy_kwh": last.energy_kwh,
+                "cost": last.cost,
+                "end": last.end,
+            },
+            "operating_s_total": self._counter.total_s,
+            "operating_s_since_maintenance": self._counter.since_maintenance_s,
+        }
 
     def restore(self, data: dict, now: float) -> None:
-        raise NotImplementedError
+        if data.get("version") != 1:
+            return
+        lock_until = data.get("lock_until")
+        if data.get("lock_active", False) and (lock_until is None or lock_until > now):
+            self._lock = True
+            self._lock_until = lock_until
+        else:
+            self._lock = False
+            self._lock_until = None
+        self._cycles_total = int(data.get("cycles_total", 0))
+        last = data.get("last_cycle")
+        if last:
+            end = float(last["end"])
+            duration = float(last["duration_s"])
+            self._last_cycle = CycleResult(
+                start=end - duration,
+                end=end,
+                duration_s=duration,
+                energy_kwh=float(last["energy_kwh"]),
+                cost=last.get("cost"),
+            )
+        self._counter.total_s = float(data.get("operating_s_total", 0.0))
+        self._counter.since_maintenance_s = float(data.get("operating_s_since_maintenance", 0.0))
 
     def next_wakeup(self) -> float | None:
         times = [
@@ -298,6 +356,9 @@ class DeviceMachine:
     def _set_band(self, ts: float, band: Band) -> list[Action]:
         if band is not Band.RUNNING:
             self._reenable_count = 0
+        if self._cfg.washdata:
+            return self._apply_band(ts, band)
+        if band is not Band.RUNNING:
             ended = self._end_cycle(ts)
             return ended + self._apply_band(ts, band)
         actions = self._apply_band(ts, band)
@@ -305,11 +366,22 @@ class DeviceMachine:
             actions = self._start_cycle(ts) + actions
         return actions
 
+    def _washdata_verdict(self) -> bool | None:
+        if not self._cfg.washdata:
+            return None
+        if self._washdata_state in _RELEASE_WASHDATA_STATES:
+            return True
+        if self._washdata_state in _BLOCK_WASHDATA_STATES:
+            return False
+        return None
+
     def _apply_band(self, ts: float, band: Band) -> list[Action]:
         if self._shutting_down:
             if self._expect_off:
                 return []
-            if band is Band.STANDBY:
+            verdict = self._washdata_verdict()
+            released = verdict if verdict is not None else band is Band.STANDBY
+            if released:
                 if self._cfg.delay_s <= 0:
                     return self._send_off()
                 self._shutdown_at = ts + self._cfg.delay_s
@@ -331,7 +403,9 @@ class DeviceMachine:
             return []
         if not self._protection or not self._sensing():
             return self._send_off()
-        if self._status is Status.STANDBY:
+        verdict = self._washdata_verdict()
+        standby_path = self._status is Status.STANDBY if verdict is None else verdict
+        if standby_path:
             if self._cfg.delay_s <= 0:
                 return self._send_off()
             self._begin_shutdown(ts)
@@ -439,10 +513,11 @@ class DeviceMachine:
         return started + self._cfg.max_cycle_s
 
     def _may_reenable(self) -> bool:
+        running = self._cycle.active if self._cfg.washdata else self._status is Status.RUNNING
         return (
             self._protection
             and self._cfg.reenable_on_external_off
-            and self._status is Status.RUNNING
+            and running
             and self._reenable_count < _MAX_REENABLES
             and self._washdata_state not in _PAUSED_WASHDATA_STATES
         )
