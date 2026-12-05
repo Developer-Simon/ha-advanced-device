@@ -86,3 +86,12 @@ def test_cycle_timers_stay_off_without_power():
 
     assert config.auto_off_s == 0
     assert config.max_cycle_s == 0
+
+
+def test_auto_off_stays_off_when_not_configured():
+    config = build_machine_config(
+        {"switch_entity": "switch.x", "power_entity": POWER},
+        {"profile": "washing_machine"},
+    )
+
+    assert config.auto_off_s == 0

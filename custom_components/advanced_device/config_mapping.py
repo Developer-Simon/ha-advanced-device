@@ -48,7 +48,7 @@ def build_machine_config(data: Mapping, options: Mapping) -> MachineConfig:
     protection = bool(options.get(CONF_PROTECTION, profile.protection)) and has_power
 
     # Auto-off and max cycle need a power sensor; without one they stay off.
-    auto_off_min = float(options.get(CONF_AUTO_OFF_MIN, profile.auto_off_s / 60))
+    auto_off_min = float(options.get(CONF_AUTO_OFF_MIN, 0))
     max_cycle_min = float(options.get(CONF_MAX_CYCLE_MIN, 0))
 
     return MachineConfig(
