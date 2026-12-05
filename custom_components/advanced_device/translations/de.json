@@ -66,12 +66,14 @@
           "icon_idle": "Icon: Leerlauf",
           "icon_running": "Icon: Läuft",
           "icon_shutting_down": "Icon: Schaltet ab",
-          "icon_unavailable": "Icon: Nicht verfügbar"
+          "icon_unavailable": "Icon: Nicht verfügbar",
+          "washdata_entry": "WashData-Gerät (optional)"
         },
         "data_description": {
           "price_entity": "Strompreis für die Kostenberechnung: ein Sensor oder eine Input-Number.",
           "auto_off_min": "Schaltet das Gerät nach dieser Zeit ununterbrochenem Standby aus.",
-          "maintenance_h": "Betriebsstunden bis zur Wartung. 0 deaktiviert die Erinnerung."
+          "maintenance_h": "Betriebsstunden bis zur Wartung. 0 deaktiviert die Erinnerung.",
+          "washdata_entry": "Übernimmt Zyklen und die Freigabe von einem WashData-Gerät (ha_washdata) statt der eigenen Schwellwerte."
         }
       },
       "reconfigure": {
@@ -158,7 +160,11 @@
           "icon_idle": "Icon: Leerlauf",
           "icon_running": "Icon: Läuft",
           "icon_shutting_down": "Icon: Schaltet ab",
-          "icon_unavailable": "Icon: Nicht verfügbar"
+          "icon_unavailable": "Icon: Nicht verfügbar",
+          "washdata_entry": "WashData-Gerät (optional)"
+        },
+        "data_description": {
+          "washdata_entry": "Übernimmt Zyklen und die Freigabe von einem WashData-Gerät (ha_washdata) statt der eigenen Schwellwerte."
         }
       }
     },
@@ -216,6 +222,15 @@
       },
       "one_time_lock_until": {
         "name": "Einmal-Sperre bis"
+      },
+      "washdata_program": {
+        "name": "WashData Programm"
+      },
+      "washdata_time_remaining": {
+        "name": "WashData Restzeit"
+      },
+      "washdata_progress": {
+        "name": "WashData Fortschritt"
       }
     },
     "binary_sensor": {
@@ -291,6 +306,12 @@
     },
     "extra_fields": {
       "to": "Neuer Status"
+    }
+  },
+  "issues": {
+    "washdata_missing": {
+      "title": "WashData-Gerät nicht gefunden",
+      "description": "Das Gerät {name} ist mit einem WashData-Gerät verknüpft, das nicht mehr existiert. Bis die Verknüpfung in den Extras geändert wird, gilt die eigene Zyklenerkennung."
     }
   }
 }

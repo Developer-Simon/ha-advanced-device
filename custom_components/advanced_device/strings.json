@@ -66,12 +66,14 @@
           "icon_idle": "Icon: idle",
           "icon_running": "Icon: running",
           "icon_shutting_down": "Icon: shutting down",
-          "icon_unavailable": "Icon: unavailable"
+          "icon_unavailable": "Icon: unavailable",
+          "washdata_entry": "WashData device (optional)"
         },
         "data_description": {
           "price_entity": "Electricity price for cost calculation: a sensor or an input number.",
           "auto_off_min": "Switches the device off after this long in uninterrupted standby.",
-          "maintenance_h": "Operating hours until maintenance is due. 0 disables the reminder."
+          "maintenance_h": "Operating hours until maintenance is due. 0 disables the reminder.",
+          "washdata_entry": "Takes cycles and the release state from a WashData device (ha_washdata) instead of the own thresholds."
         }
       },
       "reconfigure": {
@@ -158,7 +160,11 @@
           "icon_idle": "Icon: idle",
           "icon_running": "Icon: running",
           "icon_shutting_down": "Icon: shutting down",
-          "icon_unavailable": "Icon: unavailable"
+          "icon_unavailable": "Icon: unavailable",
+          "washdata_entry": "WashData device (optional)"
+        },
+        "data_description": {
+          "washdata_entry": "Takes cycles and the release state from a WashData device (ha_washdata) instead of the own thresholds."
         }
       }
     },
@@ -216,6 +222,15 @@
       },
       "one_time_lock_until": {
         "name": "One-time lock until"
+      },
+      "washdata_program": {
+        "name": "WashData program"
+      },
+      "washdata_time_remaining": {
+        "name": "WashData time remaining"
+      },
+      "washdata_progress": {
+        "name": "WashData progress"
       }
     },
     "binary_sensor": {
@@ -291,6 +306,12 @@
     },
     "extra_fields": {
       "to": "To status"
+    }
+  },
+  "issues": {
+    "washdata_missing": {
+      "title": "WashData device not found",
+      "description": "The device {name} is linked to a WashData device that no longer exists. Its own cycle detection is used until the link is changed in the extras settings."
     }
   }
 }

@@ -22,7 +22,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.trigger import TriggerActionType, TriggerInfo
 from homeassistant.helpers.typing import ConfigType
 
-from .const import CONF_POWER_ENTITY, DOMAIN
+from .const import CONF_POWER_ENTITY, CONF_WASHDATA_ENTRY, DOMAIN
 from .core.model import Status
 from .runtime import AdvancedDeviceConfigEntry
 
@@ -67,9 +67,8 @@ async def async_get_triggers(hass: HomeAssistant, device_id: str) -> list[dict[s
         return []
 
     types: list[str] = [TRIGGER_SHUTDOWN_BLOCKED, TRIGGER_STATUS_CHANGED]
-    if entry.data.get(CONF_POWER_ENTITY):
+    if entry.data.get(CONF_POWER_ENTITY) or entry.options.get(CONF_WASHDATA_ENTRY):
         types = [TRIGGER_CYCLE_STARTED, TRIGGER_CYCLE_FINISHED, *types]
-    # WashData cycle triggers are added here in Task 17 (CONF_WASHDATA_ENTRY).
 
     triggers: list[dict[str, Any]] = []
     for trigger_type in types:

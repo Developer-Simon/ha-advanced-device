@@ -9,7 +9,7 @@ from typing import Any
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.const import CONF_NAME
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.selector import (
     BooleanSelector,
     EntitySelector,
@@ -46,11 +46,15 @@ from .const import (
     CONF_STANDBY_S,
     CONF_STANDBY_W,
     CONF_SWITCH_ENTITY,
+    CONF_WASHDATA_ENTRY,
     DEFAULT_LOCK_DEFAULT_MIN,
     DOMAIN,
 )
 from .core.model import Status
 from .core.profiles import PROFILES, Profile, get_profile
+from .washdata import WASHDATA_DOMAIN
+
+WASHDATA_NONE = "none"
 
 
 def _watts() -> NumberSelector:
@@ -147,7 +151,20 @@ def _icon_defaults(stored: Mapping[str, str], profile: Profile) -> dict[str, str
     return {status.value: stored.get(status.value, profile.icons[status]) for status in Status}
 
 
-def _extras_schema(defaults: Mapping[str, Any], *, has_power: bool) -> vol.Schema:
+def _washdata_choices(hass: HomeAssistant) -> list[dict[str, str]]:
+    """Known ha_washdata entries as select options; empty when WashData is not installed."""
+    return [
+        {"value": entry.entry_id, "label": entry.title}
+        for entry in hass.config_entries.async_entries(WASHDATA_DOMAIN)
+    ]
+
+
+def _extras_schema(
+    defaults: Mapping[str, Any],
+    *,
+    has_power: bool,
+    washdata_choices: list[dict[str, str]],
+) -> vol.Schema:
     fields: dict[Any, Any] = {}
     if has_power:
         fields[
@@ -158,6 +175,18 @@ def _extras_schema(defaults: Mapping[str, Any], *, has_power: bool) -> vol.Schem
         ] = EntitySelector(EntitySelectorConfig(domain=["sensor", "input_number"]))
         fields[vol.Required(CONF_AUTO_OFF_MIN, default=defaults[CONF_AUTO_OFF_MIN])] = _minutes()
         fields[vol.Required(CONF_MAX_CYCLE_MIN, default=defaults[CONF_MAX_CYCLE_MIN])] = _minutes()
+    if washdata_choices:
+        fields[
+            vol.Optional(
+                CONF_WASHDATA_ENTRY,
+                description={"suggested_value": defaults.get(CONF_WASHDATA_ENTRY) or WASHDATA_NONE},
+            )
+        ] = SelectSelector(
+            SelectSelectorConfig(
+                options=[{"value": WASHDATA_NONE, "label": "None"}, *washdata_choices],
+                mode=SelectSelectorMode.DROPDOWN,
+            )
+        )
     fields[vol.Required(CONF_MAINTENANCE_H, default=defaults[CONF_MAINTENANCE_H])] = _hours()
     for status in Status:
         fields[vol.Required(f"icon_{status.value}", default=defaults[CONF_ICONS][status.value])] = (
@@ -166,8 +195,17 @@ def _extras_schema(defaults: Mapping[str, Any], *, has_power: bool) -> vol.Schem
     return vol.Schema(fields)
 
 
-def _store_extras(options: dict[str, Any], user_input: Mapping[str, Any], has_power: bool) -> None:
-    """Write the extras form into options. The icon_* form keys are not stored."""
+def _store_extras(
+    options: dict[str, Any],
+    user_input: Mapping[str, Any],
+    has_power: bool,
+    has_washdata: bool,
+) -> None:
+    """Write the extras form into options. The icon_* form keys are not stored.
+
+    The WashData link is only changed when the field was shown; without any
+    WashData entry the stored link is kept.
+    """
     options[CONF_ICONS] = {status.value: user_input[f"icon_{status.value}"] for status in Status}
     options[CONF_MAINTENANCE_H] = user_input[CONF_MAINTENANCE_H]
     if has_power:
@@ -176,6 +214,11 @@ def _store_extras(options: dict[str, Any], user_input: Mapping[str, Any], has_po
             options[CONF_PRICE_ENTITY] = user_input[CONF_PRICE_ENTITY]
         options[CONF_AUTO_OFF_MIN] = user_input[CONF_AUTO_OFF_MIN]
         options[CONF_MAX_CYCLE_MIN] = user_input[CONF_MAX_CYCLE_MIN]
+    if has_washdata:
+        options.pop(CONF_WASHDATA_ENTRY, None)
+        washdata_entry = user_input.get(CONF_WASHDATA_ENTRY)
+        if washdata_entry and washdata_entry != WASHDATA_NONE:
+            options[CONF_WASHDATA_ENTRY] = washdata_entry
 
 
 _POWER_KEYS = (
@@ -303,8 +346,9 @@ class AdvancedDeviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     ) -> config_entries.ConfigFlowResult:
         """Last step: price, auto-off, max cycle, maintenance and icons."""
         has_power = bool(self._data.get(CONF_POWER_ENTITY))
+        washdata = _washdata_choices(self.hass)
         if user_input is not None:
-            _store_extras(self._options, user_input, has_power)
+            _store_extras(self._options, user_input, has_power, bool(washdata))
             return self._create_entry()
 
         profile = get_profile(self._options[CONF_PROFILE])
@@ -312,12 +356,13 @@ class AdvancedDeviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             CONF_PRICE_ENTITY: None,
             CONF_AUTO_OFF_MIN: profile.auto_off_s / 60,
             CONF_MAX_CYCLE_MIN: 0,
+            CONF_WASHDATA_ENTRY: None,
             CONF_MAINTENANCE_H: 0,
             CONF_ICONS: _icon_defaults({}, profile),
         }
         return self.async_show_form(
             step_id="extras",
-            data_schema=_extras_schema(defaults, has_power=has_power),
+            data_schema=_extras_schema(defaults, has_power=has_power, washdata_choices=washdata),
         )
 
     def _create_entry(self) -> config_entries.ConfigFlowResult:
@@ -460,8 +505,9 @@ class AdvancedDeviceOptionsFlow(config_entries.OptionsFlowWithReload):
     ) -> config_entries.ConfigFlowResult:
         """Price, auto-off, max cycle, maintenance and icons; stored values are the defaults."""
         has_power = self._has_power()
+        washdata = _washdata_choices(self.hass)
         if user_input is not None:
-            _store_extras(self._options, user_input, has_power)
+            _store_extras(self._options, user_input, has_power, bool(washdata))
             return self.async_create_entry(data=self._options)
 
         profile = get_profile(self._options[CONF_PROFILE])
@@ -469,10 +515,11 @@ class AdvancedDeviceOptionsFlow(config_entries.OptionsFlowWithReload):
             CONF_PRICE_ENTITY: self._options.get(CONF_PRICE_ENTITY),
             CONF_AUTO_OFF_MIN: self._options.get(CONF_AUTO_OFF_MIN, profile.auto_off_s / 60),
             CONF_MAX_CYCLE_MIN: self._options.get(CONF_MAX_CYCLE_MIN, 0),
+            CONF_WASHDATA_ENTRY: self._options.get(CONF_WASHDATA_ENTRY),
             CONF_MAINTENANCE_H: self._options.get(CONF_MAINTENANCE_H, 0),
             CONF_ICONS: _icon_defaults(self._options.get(CONF_ICONS, {}), profile),
         }
         return self.async_show_form(
             step_id="extras",
-            data_schema=_extras_schema(defaults, has_power=has_power),
+            data_schema=_extras_schema(defaults, has_power=has_power, washdata_choices=washdata),
         )

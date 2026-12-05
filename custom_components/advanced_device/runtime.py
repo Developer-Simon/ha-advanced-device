@@ -6,6 +6,7 @@ import contextlib
 import logging
 import math
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import datetime
 from typing import Any
 
@@ -13,6 +14,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, State, callback
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_point_in_time, async_track_state_change_event
 from homeassistant.helpers.storage import Store
@@ -25,10 +27,12 @@ from .const import (
     CONF_PRICE_ENTITY,
     CONF_PROTECTION,
     CONF_SWITCH_ENTITY,
+    CONF_WASHDATA_ENTRY,
     DOMAIN,
 )
 from .core.model import FireEvent, PlugState, RunPreAction, SwitchPlug
 from .core.state_machine import DeviceMachine
+from .washdata import WashDataLink
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -36,6 +40,8 @@ type AdvancedDeviceConfigEntry = ConfigEntry[AdvancedDeviceRuntime]
 
 _STORE_VERSION = 1
 _SAVE_DELAY_S = 30
+
+_WASHDATA_ISSUE = "washdata_missing"
 
 _PRE_ACTION_CALLS: dict[str, tuple[str, str]] = {
     "script": ("script", "turn_on"),
@@ -83,7 +89,9 @@ class AdvancedDeviceRuntime:
         self.entry = entry
         self.signal = f"{DOMAIN}_{entry.entry_id}"
         self.device_id = ""
-        self.machine = DeviceMachine(build_machine_config(entry.data, entry.options), _now())
+        self._config = build_machine_config(entry.data, entry.options)
+        self.machine = DeviceMachine(self._config, _now())
+        self._washdata: WashDataLink | None = None
         self._unsubs: list[Callable[[], None]] = []
         self._timer: Callable[[], None] | None = None
         self._store: Store[dict[str, Any]] = Store(
@@ -98,6 +106,8 @@ class AdvancedDeviceRuntime:
             identifiers={(DOMAIN, self.entry.entry_id)}
         )
         self.device_id = device.id if device else ""
+
+        self._washdata = await self._async_start_washdata()
 
         data = await self._store.async_load()
         if data:
@@ -137,8 +147,43 @@ class AdvancedDeviceRuntime:
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
+        if self._washdata is not None:
+            self._washdata.async_stop()
         self._cancel_timer()
         await self._store.async_save(self._data_to_save())
+
+    @property
+    def washdata(self) -> WashDataLink | None:
+        """The active WashData link, or None when not configured or not found."""
+        return self._washdata
+
+    async def _async_start_washdata(self) -> WashDataLink | None:
+        """Link the configured WashData entry. Without it, fall back to the own logic."""
+        issue_id = f"{_WASHDATA_ISSUE}_{self.entry.entry_id}"
+        washdata_entry = self.entry.options.get(CONF_WASHDATA_ENTRY)
+        if not washdata_entry:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return None
+
+        link = WashDataLink(
+            self.hass, washdata_entry, self._on_washdata_state, self._on_washdata_cycle
+        )
+        if await link.async_start():
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return link
+
+        _LOGGER.warning("WashData entry %s not found, using own cycle logic", washdata_entry)
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=_WASHDATA_ISSUE,
+            translation_placeholders={"name": self.entry.title},
+        )
+        self.machine = DeviceMachine(replace(self._config, washdata=False), _now())
+        return None
 
     # ----- user commands ---------------------------------------------------
 
@@ -183,6 +228,14 @@ class AdvancedDeviceRuntime:
     def _on_price_event(self, event: Event[EventStateChangedData]) -> None:
         self.machine.set_price(_number(event.data["new_state"]))
         self._after_input([])
+
+    @callback
+    def _on_washdata_state(self, state: str | None) -> None:
+        self._after_input(self.machine.on_washdata_state(_now(), state))
+
+    @callback
+    def _on_washdata_cycle(self, started: bool) -> None:
+        self._after_input(self.machine.on_washdata_cycle(_now(), started))
 
     @callback
     def _on_timer(self, _now_dt: datetime) -> None:
