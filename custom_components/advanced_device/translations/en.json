@@ -125,5 +125,35 @@
       "standby_above_running": "The standby threshold must not be above the running threshold.",
       "protection_needs_standby": "The shutdown lock needs a standby threshold above 0 W."
     }
+  },
+  "entity": {
+    "switch": {
+      "protection": {
+        "name": "Shutdown lock"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "off": "Off",
+          "starting": "Starting",
+          "on": "On",
+          "standby": "Standby",
+          "idle": "Idle",
+          "running": "Running",
+          "shutting_down": "Shutting down",
+          "unavailable": "Unavailable"
+        }
+      },
+      "shutdown_at": {
+        "name": "Shutdown at"
+      }
+    }
+  },
+  "exceptions": {
+    "protection_needs_standby": {
+      "message": "The shutdown lock needs a standby threshold above 0 W."
+    }
   }
 }

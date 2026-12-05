@@ -50,35 +50,81 @@ async def plug_device(hass):
     return device
 
 
-@pytest.fixture
-def entry(hass, plug_device):
-    """Advanced Device entry for the plug, with the generic profile's defaults."""
+def _options(**overrides):
     from dataclasses import asdict
 
-    from custom_components.advanced_device.const import (
-        CONF_POWER_ENTITY,
-        CONF_PROFILE,
-        CONF_PROTECTION,
-        CONF_SWITCH_ENTITY,
-        DOMAIN,
-    )
+    from custom_components.advanced_device.const import CONF_PROFILE
     from custom_components.advanced_device.core.profiles import get_profile
 
     options = {
         CONF_PROFILE: "generic",
         "hide_original": True,
-        CONF_PROTECTION: False,
+        "protection": False,
         "delay_s": 0,
         "max_wait_s": 0,
         "reenable": False,
         "lock_default_min": 60,
         **asdict(get_profile("generic").power),
     }
+    options.update(overrides)
+    return options
+
+
+def _add_entry(hass, *, power=True, options=None):
+    from custom_components.advanced_device.const import (
+        CONF_POWER_ENTITY,
+        CONF_SWITCH_ENTITY,
+        DOMAIN,
+    )
+
+    data = {CONF_SWITCH_ENTITY: PLUG_SWITCH}
+    if power:
+        data[CONF_POWER_ENTITY] = PLUG_POWER
     config = MockConfigEntry(
         domain=DOMAIN,
         title="Washer",
-        data={CONF_SWITCH_ENTITY: PLUG_SWITCH, CONF_POWER_ENTITY: PLUG_POWER},
-        options=options,
+        data=data,
+        options=_options() if options is None else options,
     )
     config.add_to_hass(hass)
     return config
+
+
+@pytest.fixture
+def entry(hass, plug_device):
+    """Advanced Device entry for the plug, generic profile, no shutdown lock."""
+    return _add_entry(hass)
+
+
+@pytest.fixture
+def entry_protected(hass, plug_device):
+    """Entry with the shutdown lock on and a script as pre-action."""
+    return _add_entry(hass, options=_options(protection=True, pre_action="script.pre"))
+
+
+@pytest.fixture
+def entry_standby_zero(hass, plug_device):
+    """Entry whose standby threshold is 0 W, so the shutdown lock is not allowed."""
+    return _add_entry(hass, options=_options(standby_w=0.0))
+
+
+@pytest.fixture
+def entry_no_power(hass, plug_device):
+    """Entry without a power sensor."""
+    return _add_entry(hass, power=False)
+
+
+@pytest.fixture
+def service_calls(hass):
+    """Record every service call as (domain, service, service_data)."""
+    from homeassistant.const import EVENT_CALL_SERVICE
+    from homeassistant.core import callback
+
+    calls = []
+
+    @callback
+    def _record(event):
+        calls.append((event.data["domain"], event.data["service"], event.data["service_data"]))
+
+    hass.bus.async_listen(EVENT_CALL_SERVICE, _record)
+    return calls

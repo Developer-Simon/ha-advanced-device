@@ -15,8 +15,7 @@ from .const import (
 )
 from .runtime import AdvancedDeviceConfigEntry, AdvancedDeviceRuntime
 
-# Task 12 adds the entity platforms.
-PLATFORMS: list[Platform] = []
+PLATFORMS: list[Platform] = [Platform.SWITCH, Platform.SENSOR]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: AdvancedDeviceConfigEntry) -> bool:

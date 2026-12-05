@@ -1,0 +1,78 @@
+"""Main switch and shutdown lock switch."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from homeassistant.components.switch import SwitchEntity
+from homeassistant.const import STATE_ON, EntityCategory
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+from .const import CONF_POWER_ENTITY, CONF_PROFILE, CONF_SWITCH_ENTITY, DOMAIN
+from .core.profiles import get_profile
+from .entity import AdvancedDeviceEntity
+from .runtime import AdvancedDeviceConfigEntry
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: AdvancedDeviceConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+) -> None:
+    """Add the main switch, and the shutdown lock when a power sensor exists."""
+    entities: list[SwitchEntity] = [AdvancedDeviceMainSwitch(entry)]
+    if entry.data.get(CONF_POWER_ENTITY):
+        entities.append(AdvancedDeviceProtectionSwitch(entry))
+    async_add_entities(entities)
+
+
+class AdvancedDeviceMainSwitch(AdvancedDeviceEntity, SwitchEntity):
+    """Switches the plug and reflects its state; off may be delayed by the machine."""
+
+    _attr_name = None
+
+    def __init__(self, entry: AdvancedDeviceConfigEntry) -> None:
+        super().__init__(entry, "main")
+        self._switch_entity_id: str = entry.data[CONF_SWITCH_ENTITY]
+
+    @property
+    def is_on(self) -> bool:
+        state = self.hass.states.get(self._switch_entity_id)
+        return state is not None and state.state == STATE_ON
+
+    @property
+    def icon(self) -> str | None:
+        profile = get_profile(self._entry.options.get(CONF_PROFILE, "generic"))
+        return profile.icons.get(self._runtime.machine.status, "mdi:power-plug")
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._runtime.async_turn_on()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._runtime.async_turn_off()
+
+
+class AdvancedDeviceProtectionSwitch(AdvancedDeviceEntity, SwitchEntity):
+    """Shutdown lock: blocks switching off while the device is running."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, entry: AdvancedDeviceConfigEntry) -> None:
+        super().__init__(entry, "protection")
+
+    @property
+    def is_on(self) -> bool:
+        return self._runtime.machine.protection
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        try:
+            self._runtime.set_protection(True)
+        except ValueError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="protection_needs_standby"
+            ) from err
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self._runtime.set_protection(False)

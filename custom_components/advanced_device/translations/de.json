@@ -125,5 +125,35 @@
       "standby_above_running": "Die Standby-Schwelle darf nicht über der Running-Schwelle liegen.",
       "protection_needs_standby": "Die Abschaltsperre braucht eine Standby-Schwelle über 0 W."
     }
+  },
+  "entity": {
+    "switch": {
+      "protection": {
+        "name": "Abschaltsperre"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "off": "Aus",
+          "starting": "Startet",
+          "on": "An",
+          "standby": "Standby",
+          "idle": "Leerlauf",
+          "running": "Läuft",
+          "shutting_down": "Schaltet ab",
+          "unavailable": "Nicht verfügbar"
+        }
+      },
+      "shutdown_at": {
+        "name": "Abschaltung um"
+      }
+    }
+  },
+  "exceptions": {
+    "protection_needs_standby": {
+      "message": "Die Abschaltsperre braucht eine Standby-Schwelle über 0 W."
+    }
   }
 }
