@@ -62,7 +62,7 @@ PROFILES: dict[str, Profile] = {
         min_cycle_s=600,  # Annahme: kürzester Waschgang ca. 10 min
         icons=_icons("mdi:washing-machine", "mdi:washing-machine", "mdi:washing-machine-off"),
         protection=True,
-        auto_off_s=3600,  # Annahme: 1 h nach Ende aus
+        auto_off_s=0,  # verzögerter Start möglich: kein Auto-Off
     ),
     "dryer": Profile(
         key="dryer",
@@ -77,7 +77,7 @@ PROFILES: dict[str, Profile] = {
         min_cycle_s=600,  # Annahme: kürzester Trockenlauf ca. 10 min
         icons=_icons("mdi:tumble-dryer", "mdi:tumble-dryer", "mdi:power-plug-off"),
         protection=True,
-        auto_off_s=3600,  # Annahme: 1 h nach Ende aus
+        auto_off_s=0,  # verzögerter Start möglich: kein Auto-Off
     ),
     "dishwasher": Profile(
         key="dishwasher",
@@ -92,7 +92,7 @@ PROFILES: dict[str, Profile] = {
         min_cycle_s=900,  # Annahme: kürzestes Programm ca. 15 min
         icons=_icons("mdi:dishwasher", "mdi:dishwasher", "mdi:power-plug-off"),
         protection=True,
-        auto_off_s=3600,  # Annahme: 1 h nach Ende aus
+        auto_off_s=0,  # verzögerter Start möglich: kein Auto-Off
     ),
     "pc": Profile(
         key="pc",

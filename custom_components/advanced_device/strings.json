@@ -311,7 +311,7 @@
   "issues": {
     "washdata_missing": {
       "title": "WashData device not found",
-      "description": "The device {name} is linked to a WashData device that no longer exists. Its own cycle detection is used until the link is changed in the extras settings."
+      "description": "The device {name} is linked to a WashData device that no longer exists or is not loaded. Its own cycle detection is used until WashData is loaded again or the link is removed. To remove the link, open the options and save the extras step."
     }
   }
 }

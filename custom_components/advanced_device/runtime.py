@@ -94,6 +94,7 @@ class AdvancedDeviceRuntime:
         self._washdata: WashDataLink | None = None
         self._unsubs: list[Callable[[], None]] = []
         self._timer: Callable[[], None] | None = None
+        self._started = False
         self._store: Store[dict[str, Any]] = Store(
             hass, _STORE_VERSION, f"{DOMAIN}.{entry.entry_id}"
         )
@@ -107,9 +108,10 @@ class AdvancedDeviceRuntime:
         )
         self.device_id = device.id if device else ""
 
+        # Load the saved state before WashData feeds its state in; no save runs before the end.
+        data = await self._store.async_load()
         self._washdata = await self._async_start_washdata()
 
-        data = await self._store.async_load()
         if data:
             self.machine.restore(data.get("machine", {}), _now())
             protection = data.get("protection")
@@ -140,6 +142,7 @@ class AdvancedDeviceRuntime:
         actions = self.machine.on_plug(ts, _plug_state(self.hass.states.get(switch)))
         if power:
             actions += self.machine.on_power(ts, _power_watts(self.hass.states.get(power)))
+        self._started = True
         self._after_input(actions)
 
     async def async_stop(self) -> None:
@@ -250,7 +253,8 @@ class AdvancedDeviceRuntime:
             self._execute(action)
         self._schedule_timer()
         async_dispatcher_send(self.hass, self.signal)
-        self._store.async_delay_save(self._data_to_save, _SAVE_DELAY_S)
+        if self._started:
+            self._store.async_delay_save(self._data_to_save, _SAVE_DELAY_S)
 
     def _data_to_save(self) -> dict[str, Any]:
         return {
@@ -281,7 +285,10 @@ class AdvancedDeviceRuntime:
             service = "turn_on" if action.on else "turn_off"
             self._create_task(
                 self._async_call_service(
-                    "switch", service, {"entity_id": self.entry.data[CONF_SWITCH_ENTITY]}
+                    "switch",
+                    service,
+                    {"entity_id": self.entry.data[CONF_SWITCH_ENTITY]},
+                    wanted_on=action.on,
                 ),
                 f"switch.{service}",
             )
@@ -313,8 +320,12 @@ class AdvancedDeviceRuntime:
     def _create_task(self, coro: Any, name: str) -> None:
         self.entry.async_create_background_task(self.hass, coro, name=f"{DOMAIN}_{name}")
 
-    async def _async_call_service(self, domain: str, service: str, data: dict) -> None:
+    async def _async_call_service(
+        self, domain: str, service: str, data: dict, wanted_on: bool | None = None
+    ) -> None:
         try:
             await self.hass.services.async_call(domain, service, data, blocking=True)
         except Exception:
             _LOGGER.exception("Service %s.%s failed for %s", domain, service, data)
+            if wanted_on is not None:
+                self._after_input(self.machine.on_switch_failed(_now(), wanted_on))

@@ -27,6 +27,14 @@ WASHDATA = "ha_washdata"
 WD_KEYS = ("washer_state", "washer_program", "time_remaining", "cycle_progress")
 
 
+def _loaded_washdata(hass):
+    """A WashData entry in state LOADED; the link follows only loaded entries."""
+    washdata = MockConfigEntry(domain=WASHDATA, title="Washer WD")
+    washdata.add_to_hass(hass)
+    washdata.mock_state(hass, ConfigEntryState.LOADED)
+    return washdata
+
+
 def _options(**overrides):
     options = {
         "profile": "generic",
@@ -105,8 +113,7 @@ async def test_field_hidden_without_washdata(hass):
 
 
 async def test_cycles_follow_washdata_events(hass, freezer, plug_device):
-    washdata = MockConfigEntry(domain=WASHDATA, title="Washer WD")
-    washdata.add_to_hass(hass)
+    washdata = _loaded_washdata(hass)
     _wd_entities(hass, washdata)
     entry = _entry(hass, washdata)
     await _setup(hass, entry)
@@ -129,8 +136,7 @@ async def test_cycles_follow_washdata_events(hass, freezer, plug_device):
 
 
 async def test_release_only_on_finished(hass, freezer, plug_device, service_calls):
-    washdata = MockConfigEntry(domain=WASHDATA, title="Washer WD")
-    washdata.add_to_hass(hass)
+    washdata = _loaded_washdata(hass)
     wd = _wd_entities(hass, washdata)
     entry = _entry(hass, washdata, protection=True)
     hass.states.async_set(SWITCH, "on")
@@ -152,8 +158,7 @@ async def test_release_only_on_finished(hass, freezer, plug_device, service_call
 
 
 async def test_external_off_tolerated_when_paused(hass, freezer, plug_device, service_calls):
-    washdata = MockConfigEntry(domain=WASHDATA, title="Washer WD")
-    washdata.add_to_hass(hass)
+    washdata = _loaded_washdata(hass)
     wd = _wd_entities(hass, washdata)
     entry = _entry(hass, washdata, protection=True, reenable=True)
     hass.states.async_set(SWITCH, "on")
@@ -178,8 +183,7 @@ async def test_external_off_tolerated_when_paused(hass, freezer, plug_device, se
 
 
 async def test_mirror_sensors(hass, plug_device):
-    washdata = MockConfigEntry(domain=WASHDATA, title="Washer WD")
-    washdata.add_to_hass(hass)
+    washdata = _loaded_washdata(hass)
     wd = _wd_entities(hass, washdata)
     hass.states.async_set(wd["washer_program"], "cotton")
     hass.states.async_set(
@@ -228,3 +232,50 @@ async def test_missing_washdata_creates_repair_and_falls_back(hass, freezer, plu
     await run_cycle(hass, freezer)
     assert len(started) == 1
     assert len(finished) == 1
+
+
+async def test_persistence_with_washdata_linked(hass, freezer, plug_device):
+    washdata = _loaded_washdata(hass)
+    _wd_entities(hass, washdata)
+    entry = _entry(hass, washdata)
+    await _setup(hass, entry)
+
+    hass.bus.async_fire("ha_washdata_cycle_started", {"entry_id": washdata.entry_id})
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(seconds=120))
+    hass.bus.async_fire("ha_washdata_cycle_ended", {"entry_id": washdata.entry_id})
+    await hass.async_block_till_done()
+    await entry.runtime_data.async_lock_once(600)
+    assert entry.runtime_data.machine.cycles_total == 1
+
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.machine.cycles_total == 1
+    assert entry.runtime_data.machine.lock_active
+
+
+async def test_washdata_not_loaded_falls_back(hass, plug_device):
+    washdata = MockConfigEntry(domain=WASHDATA, title="Washer WD")
+    washdata.add_to_hass(hass)  # added but never set up: NOT_LOADED
+    _wd_entities(hass, washdata)
+    entry = _entry(hass, washdata)
+    await _setup(hass, entry)
+
+    assert entry.runtime_data.washdata is None
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"washdata_missing_{entry.entry_id}")
+    assert issue is not None
+
+
+async def test_remove_entry_deletes_washdata_issue(hass, plug_device):
+    washdata = MockConfigEntry(domain=WASHDATA, title="Washer WD")
+    washdata.add_to_hass(hass)
+    entry = _entry(hass, washdata)
+    await hass.config_entries.async_remove(washdata.entry_id)
+    await hass.async_block_till_done()
+    await _setup(hass, entry)
+    issue_id = f"washdata_missing_{entry.entry_id}"
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is not None
+
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None

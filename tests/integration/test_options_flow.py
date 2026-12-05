@@ -5,6 +5,7 @@ from unittest.mock import patch
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.advanced_device.const import DOMAIN
@@ -289,3 +290,32 @@ async def test_options_extras_roundtrip(hass):
     assert defaults["max_cycle_min"] == 120
     assert defaults["maintenance_h"] == 50
     assert defaults["icon_off"] == "mdi:lightbulb"
+
+
+async def test_options_drops_stale_washdata_link(hass):
+    entry = _entry(hass, options=_current_options(washdata_entry="gone-entry"))
+    with patch("custom_components.advanced_device.async_setup_entry", return_value=True):
+        result = await _to_extras(hass, entry)
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], _extras_input()
+        )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert "washdata_entry" not in entry.options
+
+
+async def test_reconfigure_unhides_old_switch(hass):
+    ent_reg = er.async_get(hass)
+    ent_reg.async_get_or_create("switch", "test", "old-uid", suggested_object_id="washer_plug")
+    ent_reg.async_update_entity(SWITCH, hidden_by=er.RegistryEntryHider.INTEGRATION)
+    entry = _entry(hass)
+    with patch("custom_components.advanced_device.async_setup_entry", return_value=True):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": config_entries.SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
+        )
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {"switch_entity": "switch.new_plug", "power_entity": POWER},
+        )
+    assert result["reason"] == "reconfigure_successful"
+    assert ent_reg.async_get(SWITCH).hidden_by is None

@@ -10,6 +10,7 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.const import CONF_NAME
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.selector import (
     BooleanSelector,
     EntitySelector,
@@ -193,6 +194,21 @@ def _extras_schema(
             IconSelector()
         )
     return vol.Schema(fields)
+
+
+def _drop_stale_washdata(hass: HomeAssistant, options: dict[str, Any]) -> None:
+    """Forget a WashData link whose config entry no longer exists."""
+    link = options.get(CONF_WASHDATA_ENTRY)
+    if link and hass.config_entries.async_get_entry(link) is None:
+        options.pop(CONF_WASHDATA_ENTRY, None)
+
+
+def _unhide_switch(hass: HomeAssistant, switch: str) -> None:
+    """Show a switch that this integration hid; a switch the user hid stays hidden."""
+    ent_reg = er.async_get(hass)
+    reg_entry = ent_reg.async_get(switch)
+    if reg_entry is not None and reg_entry.hidden_by == er.RegistryEntryHider.INTEGRATION:
+        ent_reg.async_update_entity(switch, hidden_by=None)
 
 
 def _store_extras(
@@ -380,6 +396,9 @@ class AdvancedDeviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 for other in self.hass.config_entries.async_entries(DOMAIN)
             ):
                 return self.async_abort(reason="already_configured")
+            old_switch = entry.data.get(CONF_SWITCH_ENTITY)
+            if old_switch and old_switch != switch:
+                _unhide_switch(self.hass, old_switch)
             data: dict[str, Any] = {CONF_SWITCH_ENTITY: switch}
             if user_input.get(CONF_POWER_ENTITY):
                 data[CONF_POWER_ENTITY] = user_input[CONF_POWER_ENTITY]
@@ -507,6 +526,7 @@ class AdvancedDeviceOptionsFlow(config_entries.OptionsFlowWithReload):
         has_power = self._has_power()
         washdata = _washdata_choices(self.hass)
         if user_input is not None:
+            _drop_stale_washdata(self.hass, self._options)
             _store_extras(self._options, user_input, has_power, bool(washdata))
             return self.async_create_entry(data=self._options)
 

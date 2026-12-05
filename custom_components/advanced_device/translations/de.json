@@ -311,7 +311,7 @@
   "issues": {
     "washdata_missing": {
       "title": "WashData-Gerät nicht gefunden",
-      "description": "Das Gerät {name} ist mit einem WashData-Gerät verknüpft, das nicht mehr existiert. Bis die Verknüpfung in den Extras geändert wird, gilt die eigene Zyklenerkennung."
+      "description": "Das Gerät {name} ist mit einem WashData-Gerät verknüpft, das nicht mehr existiert oder nicht geladen ist. Bis WashData wieder geladen ist oder die Verknüpfung entfernt wird, gilt die eigene Zyklenerkennung. Zum Entfernen der Verknüpfung die Optionen öffnen und den Schritt Extras speichern."
     }
   }
 }

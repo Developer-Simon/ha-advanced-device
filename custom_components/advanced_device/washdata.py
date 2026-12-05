@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
@@ -49,8 +50,9 @@ class WashDataLink:
         self._unsubs: list[Callable[[], None]] = []
 
     async def async_start(self) -> bool:
-        """Subscribe to the cycle events and the state entity. False if the entry is missing."""
-        if self.hass.config_entries.async_get_entry(self.washdata_entry_id) is None:
+        """Subscribe to the cycle events and the state entity. False unless the entry is loaded."""
+        entry = self.hass.config_entries.async_get_entry(self.washdata_entry_id)
+        if entry is None or entry.state is not ConfigEntryState.LOADED:
             return False
 
         ent_reg = er.async_get(self.hass)
