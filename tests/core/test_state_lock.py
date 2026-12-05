@@ -1,6 +1,10 @@
 from core.model import FireEvent, PlugState, Status, SwitchPlug
 
 
+def _without_cycle_end(acts):
+    return [a for a in acts if not (isinstance(a, FireEvent) and a.kind == "cycle_finished")]
+
+
 def test_lock_consumed_by_turn_off(m_running):
     m_running.lock_once(0)
     acts = m_running.turn_off(10)
@@ -36,7 +40,7 @@ def test_force_off_ignores_lock(m_running):
 def test_own_off_is_not_external(m_running):
     m_running.set_protection(False)
     m_running.turn_off(30)
-    assert m_running.on_plug(31, PlugState.OFF) == []
+    assert _without_cycle_end(m_running.on_plug(31, PlugState.OFF)) == []
 
 
 def test_external_off_reenables(m_running_reenable):
@@ -49,7 +53,7 @@ def test_external_off_gives_up_after_three(m_running_reenable):
     for t in (30, 31, 32):
         m_running_reenable.on_plug(t, PlugState.OFF)
         m_running_reenable.on_plug(t, PlugState.ON)
-    assert m_running_reenable.on_plug(33, PlugState.OFF) == []
+    assert _without_cycle_end(m_running_reenable.on_plug(33, PlugState.OFF)) == []
     assert m_running_reenable.status is Status.OFF
 
 
@@ -66,7 +70,7 @@ def test_external_off_tolerated_when_washdata_paused(make):
     m.on_tick(20)
     assert m.status is Status.RUNNING
     m.on_washdata_state(25, "paused")
-    assert m.on_plug(30, PlugState.OFF) == []
+    assert _without_cycle_end(m.on_plug(30, PlugState.OFF)) == []
     assert m.status is Status.OFF
 
 
@@ -100,7 +104,7 @@ def test_external_off_counter_resets_after_give_up(m_running_reenable):
     for t in (30, 31, 32):
         m_running_reenable.on_plug(t, PlugState.OFF)
         m_running_reenable.on_plug(t, PlugState.ON)
-    assert m_running_reenable.on_plug(33, PlugState.OFF) == []
+    assert _without_cycle_end(m_running_reenable.on_plug(33, PlugState.OFF)) == []
     m_running_reenable.on_plug(40, PlugState.ON)
     m_running_reenable.on_power(40, 50)
     m_running_reenable.on_tick(60)

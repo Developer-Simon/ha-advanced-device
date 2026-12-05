@@ -2,12 +2,14 @@
 
 Task 5 implements status from plug and power only. Task 6 adds the shutdown
 protection flow for turning off. Task 7 adds the one-time lock, force off,
-external-off re-enable and auto off. Cycle and maintenance logic are stubbed
-and arrive in later tasks.
+external-off re-enable and auto off. Task 8 (part A) adds cycles, operating
+hours, maintenance and problems. WashData and snapshot/restore are still
+stubbed and arrive in part B.
 """
 
 from __future__ import annotations
 
+from .cycle import CycleResult, CycleTracker, OperatingCounter
 from .model import (
     Action,
     Band,
@@ -49,13 +51,25 @@ class DeviceMachine:
         self._washdata_state: str | None = None
         self._standby_since: float | None = None
         self._auto_off_fired = False
+        self._cycle = CycleTracker(config.min_cycle_s)
+        self._counter = OperatingCounter()
+        self._price: float | None = None
+        self._cycles_total = 0
+        self._last_cycle: CycleResult | None = None
+        self._last_smoothed: float | None = None
+        self._power_missing = False
+        self._cycle_too_long = False
 
     # ----- inputs -------------------------------------------------------------
 
     def on_plug(self, ts: float, state: PlugState) -> list[Action]:
+        self._counter.flush(ts)
         if state is self._plug:
             return []
         self._plug = state
+        self._sync_counting(ts)
+        if state is not PlugState.ON:
+            self._power_missing = False
         if state is PlugState.ON:
             if self._reenabling:
                 self._reenabling = False
@@ -79,18 +93,27 @@ class DeviceMachine:
         self._reenable_count = 0
         self._auto_off_fired = False
         self._set_status(ts, Status.OFF if state is PlugState.OFF else Status.UNAVAILABLE)
-        return []
+        return self._end_cycle(ts)
 
     def on_power(self, ts: float, watts: float | None) -> list[Action]:
+        self._counter.flush(ts)
+        self._check_cycle_too_long(ts)
+        self._power_missing = watts is None
         if watts is None and self._shutting_down:
             self._shutdown_at = None
         if watts is None or not self._sensing():
             return []
         smoothed = self._smoother.add(ts, watts)
+        self._last_smoothed = smoothed
         band = self._classifier.update(ts, smoothed)
-        return self._on_confirmed(ts, band)
+        actions = self._on_confirmed(ts, band)
+        if self._cycle.active:
+            self._cycle.add_power(ts, smoothed)
+        return actions
 
     def on_tick(self, ts: float) -> list[Action]:
+        self._counter.flush(ts)
+        self._check_cycle_too_long(ts)
         self._expire_lock(ts)
         if self._shutting_down:
             if self._shutdown_at is not None and ts >= self._shutdown_at:
@@ -152,10 +175,10 @@ class DeviceMachine:
         self._protection = enabled
 
     def set_price(self, price: float | None) -> None:
-        raise NotImplementedError
+        self._price = price
 
     def reset_maintenance(self) -> None:
-        raise NotImplementedError
+        self._counter.reset_maintenance()
 
     def on_washdata_state(self, ts: float, state: str | None) -> list[Action]:
         self._washdata_state = state
@@ -179,6 +202,7 @@ class DeviceMachine:
                 self._wait_deadline,
                 self._lock_until,
                 self._auto_off_due_at(),
+                self._cycle_deadline(),
             )
             if t is not None
         ]
@@ -208,43 +232,48 @@ class DeviceMachine:
 
     @property
     def cycle_active(self) -> bool:
-        raise NotImplementedError
+        return self._cycle.active
 
     @property
     def cycles_total(self) -> int:
-        raise NotImplementedError
+        return self._cycles_total
 
     @property
     def last_cycle_duration_s(self) -> float | None:
-        raise NotImplementedError
+        return None if self._last_cycle is None else self._last_cycle.duration_s
 
     @property
     def last_cycle_energy_kwh(self) -> float | None:
-        raise NotImplementedError
+        return None if self._last_cycle is None else self._last_cycle.energy_kwh
 
     @property
     def last_cycle_cost(self) -> float | None:
-        raise NotImplementedError
+        return None if self._last_cycle is None else self._last_cycle.cost
 
     @property
     def last_cycle_end(self) -> float | None:
-        raise NotImplementedError
+        return None if self._last_cycle is None else self._last_cycle.end
 
     @property
     def operating_s_total(self) -> float:
-        raise NotImplementedError
+        return self._counter.total_s
 
     @property
     def operating_s_since_maintenance(self) -> float:
-        raise NotImplementedError
+        return self._counter.since_maintenance_s
 
     @property
     def maintenance_due(self) -> bool:
-        raise NotImplementedError
+        return self._counter.due(self._cfg.maintenance_interval_h)
 
     @property
     def problems(self) -> frozenset[str]:
-        raise NotImplementedError
+        found: set[str] = set()
+        if self._cfg.has_power and self._plug is PlugState.ON and self._power_missing:
+            found.add("power_missing")
+        if self._cycle_too_long:
+            found.add("cycle_too_long")
+        return frozenset(found)
 
     # ----- internals ----------------------------------------------------------
 
@@ -259,6 +288,7 @@ class DeviceMachine:
     def _reset_sensing(self) -> None:
         self._smoother.reset()
         self._classifier.reset()
+        self._last_smoothed = None
 
     def _on_confirmed(self, ts: float, band: Band | None) -> list[Action]:
         if band is None:
@@ -268,6 +298,14 @@ class DeviceMachine:
     def _set_band(self, ts: float, band: Band) -> list[Action]:
         if band is not Band.RUNNING:
             self._reenable_count = 0
+            ended = self._end_cycle(ts)
+            return ended + self._apply_band(ts, band)
+        actions = self._apply_band(ts, band)
+        if not self._shutting_down and not self._cycle.active:
+            actions = self._start_cycle(ts) + actions
+        return actions
+
+    def _apply_band(self, ts: float, band: Band) -> list[Action]:
         if self._shutting_down:
             if self._expect_off:
                 return []
@@ -343,6 +381,62 @@ class DeviceMachine:
         else:
             self._standby_since = None
         self._status = status
+        self._sync_counting(ts)
+
+    def _counting_now(self) -> bool:
+        if self._cfg.has_power:
+            return self._status is Status.RUNNING
+        return self._plug is PlugState.ON
+
+    def _sync_counting(self, ts: float) -> None:
+        self._counter.set_counting(ts, self._counting_now())
+
+    def _start_cycle(self, ts: float) -> list[Action]:
+        self._cycle.start(ts)
+        if self._last_smoothed is not None:
+            self._cycle.add_power(ts, self._last_smoothed)
+        return [FireEvent("cycle_started", {})]
+
+    def _end_cycle(self, ts: float) -> list[Action]:
+        if not self._cycle.active:
+            return []
+        result = self._cycle.finish(ts, self._price)
+        self._cycle_too_long = False
+        if result is None:
+            return []
+        self._cycles_total += 1
+        self._last_cycle = result
+        return [
+            FireEvent(
+                "cycle_finished",
+                {
+                    "duration_s": result.duration_s,
+                    "energy_kwh": result.energy_kwh,
+                    "cost": result.cost,
+                },
+            )
+        ]
+
+    def _check_cycle_too_long(self, ts: float) -> None:
+        started = self._cycle.started_at
+        if (
+            self._cycle.active
+            and started is not None
+            and self._cfg.max_cycle_s > 0
+            and ts - started >= self._cfg.max_cycle_s
+        ):
+            self._cycle_too_long = True
+
+    def _cycle_deadline(self) -> float | None:
+        started = self._cycle.started_at
+        if (
+            not self._cycle.active
+            or started is None
+            or self._cycle_too_long
+            or self._cfg.max_cycle_s <= 0
+        ):
+            return None
+        return started + self._cfg.max_cycle_s
 
     def _may_reenable(self) -> bool:
         return (
