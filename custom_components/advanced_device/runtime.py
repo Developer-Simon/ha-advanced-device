@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import math
 from collections.abc import Callable
@@ -14,12 +15,14 @@ from homeassistant.core import Event, EventStateChangedData, HomeAssistant, Stat
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_point_in_time, async_track_state_change_event
+from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .config_mapping import build_machine_config
 from .const import (
     CONF_POWER_ENTITY,
     CONF_PRE_ACTION,
+    CONF_PRICE_ENTITY,
     CONF_SWITCH_ENTITY,
     DOMAIN,
 )
@@ -29,6 +32,9 @@ from .core.state_machine import DeviceMachine
 _LOGGER = logging.getLogger(__name__)
 
 type AdvancedDeviceConfigEntry = ConfigEntry[AdvancedDeviceRuntime]
+
+_STORE_VERSION = 1
+_SAVE_DELAY_S = 30
 
 _PRE_ACTION_CALLS: dict[str, tuple[str, str]] = {
     "script": ("script", "turn_on"),
@@ -51,16 +57,19 @@ def _plug_state(state: State | None) -> PlugState:
     return PlugState.UNAVAILABLE
 
 
-def _power_watts(state: State | None) -> float | None:
+def _number(state: State | None) -> float | None:
     if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
         return None
     try:
         value = float(state.state)
     except ValueError:
         return None
-    if not math.isfinite(value):
-        return None
-    if state.attributes.get("unit_of_measurement") == "kW":
+    return value if math.isfinite(value) else None
+
+
+def _power_watts(state: State | None) -> float | None:
+    value = _number(state)
+    if value is not None and state.attributes.get("unit_of_measurement") == "kW":
         value *= 1000
     return value
 
@@ -76,17 +85,34 @@ class AdvancedDeviceRuntime:
         self.machine = DeviceMachine(build_machine_config(entry.data, entry.options), _now())
         self._unsubs: list[Callable[[], None]] = []
         self._timer: Callable[[], None] | None = None
+        self._store: Store[dict[str, Any]] = Store(
+            hass, _STORE_VERSION, f"{DOMAIN}.{entry.entry_id}"
+        )
 
     # ----- lifecycle -------------------------------------------------------
 
     async def async_start(self) -> None:
-        """Subscribe to the plug and power sensor and feed their current state."""
+        """Restore saved state, subscribe to the sensors and feed their current state."""
         device = dr.async_get(self.hass).async_get_device(
             identifiers={(DOMAIN, self.entry.entry_id)}
         )
         self.device_id = device.id if device else ""
 
+        data = await self._store.async_load()
+        if data:
+            self.machine.restore(data.get("machine", {}), _now())
+            protection = data.get("protection")
+            if isinstance(protection, bool):
+                with contextlib.suppress(ValueError):
+                    self.machine.set_protection(protection)
+
         switch = self.entry.data[CONF_SWITCH_ENTITY]
+        price = self.entry.options.get(CONF_PRICE_ENTITY)
+        if price:
+            self._unsubs.append(
+                async_track_state_change_event(self.hass, [price], self._on_price_event)
+            )
+            self.machine.set_price(_number(self.hass.states.get(price)))
         self._unsubs.append(
             async_track_state_change_event(self.hass, [switch], self._on_switch_event)
         )
@@ -108,6 +134,7 @@ class AdvancedDeviceRuntime:
             unsub()
         self._unsubs.clear()
         self._cancel_timer()
+        await self._store.async_save(self._data_to_save())
 
     # ----- user commands ---------------------------------------------------
 
@@ -144,6 +171,11 @@ class AdvancedDeviceRuntime:
         self._after_input(self.machine.on_power(_now(), watts))
 
     @callback
+    def _on_price_event(self, event: Event[EventStateChangedData]) -> None:
+        self.machine.set_price(_number(event.data["new_state"]))
+        self._after_input([])
+
+    @callback
     def _on_timer(self, _now_dt: datetime) -> None:
         self._timer = None
         self._after_input(self.machine.on_tick(_now()))
@@ -156,6 +188,13 @@ class AdvancedDeviceRuntime:
             self._execute(action)
         self._schedule_timer()
         async_dispatcher_send(self.hass, self.signal)
+        self._store.async_delay_save(self._data_to_save, _SAVE_DELAY_S)
+
+    def _data_to_save(self) -> dict[str, Any]:
+        return {
+            "machine": self.machine.snapshot(),
+            "protection": self.machine.protection,
+        }
 
     @callback
     def _schedule_timer(self) -> None:

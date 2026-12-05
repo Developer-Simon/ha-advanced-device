@@ -6,6 +6,7 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.storage import Store
 
 from .const import (
     CONF_HIDE_ORIGINAL,
@@ -46,6 +47,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: AdvancedDeviceConfigEnt
     reg_entry = ent_reg.async_get(switch)
     if reg_entry is not None and reg_entry.hidden_by == er.RegistryEntryHider.INTEGRATION:
         ent_reg.async_update_entity(switch, hidden_by=None)
+    await Store(hass, 1, f"{DOMAIN}.{entry.entry_id}").async_remove()
 
 
 def _async_setup_device(hass: HomeAssistant, entry: AdvancedDeviceConfigEntry) -> None:
