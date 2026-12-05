@@ -43,12 +43,12 @@
           "delay_s": "Verzögerung Standby bis Aus (s)",
           "max_wait_s": "Maximale Wartezeit (s, 0 = unbegrenzt)",
           "reenable": "Bei externem Abschalten wieder einschalten",
-          "lock_default_min": "Standard-Ablaufzeit der Einmal-Sperre (min, 0 = nur durch Verbrauch)"
+          "lock_default_min": "Standard-Ablaufzeit der Einmal-Sperre (min, 0 = kein Ablauf)"
         },
         "data_description": {
           "pre_action": "Skript, Button oder Input-Button, der vor dem Ausschalten läuft.",
           "max_wait_s": "Wie lange ein Ausschaltbefehl höchstens auf Standby wartet. 0 wartet unbegrenzt.",
-          "lock_default_min": "Standarddauer einer Einmal-Sperre. 0 bedeutet, sie endet erst, wenn das Gerät wieder Strom verbraucht."
+          "lock_default_min": "Standarddauer einer Einmal-Sperre. 0 bedeutet keinen Ablauf: Die Sperre endet nur, wenn ein Ausschalten sie verbraucht oder sie manuell ausgeschaltet wird."
         }
       },
       "extras": {
@@ -142,7 +142,7 @@
           "delay_s": "Verzögerung Standby bis Aus (s)",
           "max_wait_s": "Maximale Wartezeit (s, 0 = unbegrenzt)",
           "reenable": "Bei externem Abschalten wieder einschalten",
-          "lock_default_min": "Standard-Ablaufzeit der Einmal-Sperre (min, 0 = nur durch Verbrauch)"
+          "lock_default_min": "Standard-Ablaufzeit der Einmal-Sperre (min, 0 = kein Ablauf)"
         }
       },
       "extras": {

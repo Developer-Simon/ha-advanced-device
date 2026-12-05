@@ -43,12 +43,12 @@
           "delay_s": "Delay from standby to off (s)",
           "max_wait_s": "Maximum wait (s, 0 = unlimited)",
           "reenable": "Switch back on after external off",
-          "lock_default_min": "Default expiry of one-time lock (min, 0 = only by consumption)"
+          "lock_default_min": "Default expiry of one-time lock (min, 0 = no expiry)"
         },
         "data_description": {
           "pre_action": "Script, button or input button that runs before the device is switched off.",
           "max_wait_s": "Longest time a switch-off waits for standby. 0 waits indefinitely.",
-          "lock_default_min": "Default duration of a one-time lock. 0 means it only ends when the device consumes power again."
+          "lock_default_min": "Default duration of a one-time lock. 0 means no expiry: the lock ends only when a switch-off uses it up, or when it is turned off manually."
         }
       },
       "extras": {
@@ -142,7 +142,7 @@
           "delay_s": "Delay from standby to off (s)",
           "max_wait_s": "Maximum wait (s, 0 = unlimited)",
           "reenable": "Switch back on after external off",
-          "lock_default_min": "Default expiry of one-time lock (min, 0 = only by consumption)"
+          "lock_default_min": "Default expiry of one-time lock (min, 0 = no expiry)"
         }
       },
       "extras": {

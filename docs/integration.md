@@ -40,7 +40,7 @@ Validation: the standby threshold must not be above the running threshold.
 | Delay from standby to off | s | 0 | Extra wait after standby is reached. |
 | Maximum wait | s | 0 | Longest time a switch-off waits for standby. 0 waits without limit. |
 | Switch back on after external off | | off | See [Re-enable after external off](#re-enable-after-external-off). |
-| Default expiry of one-time lock | min | 60 | Default duration of a one-time lock. 0 means the lock ends only when the device consumes power again. |
+| Default expiry of one-time lock | min | 60 | Default duration of a one-time lock. 0 means no expiry: the lock ends only when a switch-off uses it up, or when it is turned off manually. |
 
 Validation: the shutdown lock needs a standby threshold above 0 W.
 
@@ -49,7 +49,7 @@ Validation: the shutdown lock needs a standby threshold above 0 W.
 | Field | Unit | Default | Meaning |
 |---|---|---|---|
 | Electricity price sensor | | none | Optional `sensor` or `input_number` with the price per kWh. Enables the last cycle cost sensor. |
-| Auto-off after standby | min | from profile | Switches the plug off after this long in uninterrupted standby. 0 disables it. |
+| Auto-off after standby | min | from profile | Switches the plug off after this long in uninterrupted standby. 0 disables it. The washing machine, dryer and dishwasher profiles default to 0, because these appliances can wait in standby during a delayed start. |
 | Maximum cycle duration | min | 0 | A longer cycle sets the problem sensor. 0 disables it. |
 | Maintenance interval | operating hours | 0 | Reminder interval. 0 disables the reminder. |
 | WashData device | | none | Only shown if `ha_washdata` is installed. See the README. |
@@ -107,7 +107,9 @@ The `status` sensor reports one of these states.
 | `shutting_down` | A switch-off was requested and is waiting for standby, the delay, or the pre-action. |
 | `unavailable` | The plug switch is unavailable. |
 
-If the power sensor becomes unavailable, the status keeps its last value and the problem sensor reports `power_missing`. The integration does not switch the plug off in this case.
+If the power sensor becomes unavailable, the status keeps its last value and the problem sensor reports `power_missing`. The integration does not switch the plug off on its own in this case: auto-off does not fire, and a pending shutdown is not completed until power data returns. A switch-off you request still follows the shutdown lock. If the lock is on, it waits for power data.
+
+If the plug switch becomes unavailable, the status is `unavailable`, but a running cycle is kept. When the plug is on again, the status comes from the power data. Switching the plug off ends the cycle, unless WashData owns the cycle.
 
 ## Events
 
@@ -126,7 +128,7 @@ Additional fields per event:
 | `advanced_device_cycle_started` | none | A cycle starts (transition to `running`). |
 | `advanced_device_cycle_finished` | `duration_s`, `energy_kwh`, `cost` | A cycle ends. `cost` is empty without a price sensor. Cycles shorter than the profile's minimum duration are not counted. |
 | `advanced_device_shutdown_blocked` | `reason`: `one_time_lock` or `external_off` | A switch-off was blocked by the one-time lock, or an external off was reversed. |
-| `advanced_device_shutdown_aborted` | none | A switch-off was cancelled because the maximum wait was exceeded. The plug stays on. |
+| `advanced_device_shutdown_aborted` | `reason`: `switch_failed` when the switch-off command failed; no `reason` field when the maximum wait was exceeded | A switch-off was cancelled. The plug stays on. |
 
 Example automation trigger:
 
@@ -171,13 +173,15 @@ Device triggers are available under the device's **Automations** tab.
 
 ### Switch-off sequence
 
-A switch-off from the main switch, the `force_off` button or the auto-off is handled in this order:
+A switch-off from the main switch or the auto-off is handled in this order:
 
-1. **One-time lock active:** the switch-off is discarded and the lock is used up. The plug stays on, and `advanced_device_shutdown_blocked` fires with `reason: one_time_lock`. The **Force off** button and the `force_off` action skip this check and also remove an active lock.
+1. **One-time lock active:** the switch-off is discarded and the lock is used up. The plug stays on, and `advanced_device_shutdown_blocked` fires with `reason: one_time_lock`.
 2. **Shutdown lock off:** the plug switches off immediately.
 3. **Shutdown lock on and status `standby`:** the plug switches off after the delay.
 4. **Shutdown lock on, any other status:** the status becomes `shutting_down`. The pre-action runs, and the integration waits for `standby`. Then it waits for the delay and switches off.
    - If the maximum wait is exceeded, the plug is **not** switched off. The shutdown is cancelled, the status returns to the value derived from the power, and `advanced_device_shutdown_aborted` fires.
+
+The **Force off** button and the `force_off` action do not go through this sequence. They switch the plug off at once, ignore the one-time lock and the shutdown lock, and remove an active lock.
 
 Switching the main switch on during `shutting_down` cancels the shutdown.
 
@@ -213,6 +217,8 @@ The integration must not switch a device off unexpectedly. If the state is uncle
 
 Cycle counter, operating hours, maintenance counter, last cycle values and the one-time lock expiry are stored with Home Assistant's storage helper. They survive restarts.
 
+A running cycle is stored too, with its start time and the energy up to the last update. After a restart the cycle continues with its original start and no new cycle starts. Energy from the last seconds before the restart may be missing.
+
 ### Removing the entry
 
 When the config entry is removed, the original switch is shown again, but only if it is still hidden by this integration. A switch that you hid yourself stays hidden.
@@ -224,3 +230,5 @@ See the [WashData section in the README](../README.md#washdata). In short:
 - Cycle events and cycle sensors come from WashData when a WashData device is linked.
 - The shutdown lock is released only in WashData states `finished`, `clean`, `off` and `idle`.
 - Use the original plug switch, not the Advanced Device switch, as WashData's pause/resume switch.
+- A linked WashData entry that is not loaded when the device is set up is not used: the device uses its own cycle logic and shows a repair issue. After WashData is loaded, reload the Advanced Device entry or restart Home Assistant.
+- To remove a stale link, open the options and save the **Extras** step.

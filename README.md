@@ -14,7 +14,7 @@ The focus is on **control, status and protection**. It is not a program recognit
 
 - **Status from power.** `off`, `starting`, `on`, `standby`, `idle`, `running`, `shutting_down` and `unavailable`, derived from smoothed power with configurable thresholds and durations.
 - **Shutdown lock.** A switch-off waits until the appliance is in standby. An optional action runs first (for example a script that enables the appliance's own shutdown), and a delay and maximum wait can be set.
-- **Re-enable after external off.** If the plug is switched off by something other than this integration while the device is running, it is switched back on, up to three times.
+- **Re-enable after external off.** If the plug is switched off by something other than this integration while the device is running, it is switched back on, up to three times. This needs the shutdown lock to be on and the option **Switch back on after external off** to be enabled.
 - **One-time lock.** Blocks the next switch-off once, with an optional expiry. Useful for a nightly "everything off" automation.
 - **Cycles and statistics.** Start and end of each run, with duration, energy and cost (when a price sensor is set).
 - **Auto-off.** Switches the plug off after a configurable time in standby.
@@ -50,13 +50,15 @@ Profiles set starting values. All values can be changed afterwards.
 | Profile | Standby (W / s) | Idle (s) | Running (W / s) | Smoothing (s) | Min. cycle | Shutdown lock | Auto-off |
 |---|---|---|---|---|---|---|---|
 | Generic | 1.0 / 60 | 120 | 10.0 / 30 | 10 | 1 min | no | off |
-| Washing machine | 2.5 / 300 | 600 | 15.0 / 60 | 30 | 10 min | yes | 60 min |
-| Dryer | 1.5 / 300 | 300 | 100.0 / 60 | 30 | 10 min | yes | 60 min |
-| Dishwasher | 1.0 / 300 | 300 | 30.0 / 60 | 30 | 15 min | yes | 60 min |
+| Washing machine | 2.5 / 300 | 600 | 15.0 / 60 | 30 | 10 min | yes | off |
+| Dryer | 1.5 / 300 | 300 | 100.0 / 60 | 30 | 10 min | yes | off |
+| Dishwasher | 1.0 / 300 | 300 | 30.0 / 60 | 30 | 15 min | yes | off |
 | PC | 5.0 / 60 | 600 | 40.0 / 30 | 20 | 1 min | no | off |
 | TV | 3.0 / 60 | 300 | 80.0 / 60 | 30 | 5 min | no | off |
 | Printer | 1.0 / 120 | 300 | 20.0 / 10 | 5 | 30 s | no | 15 min |
 | Coffee machine | 0.5 / 60 | 180 | 800.0 / 30 | 10 | 1 min | no | 30 min |
+
+Washing machine, dryer and dishwasher have auto-off off by default, because a delayed start looks like standby and would be cut off.
 
 The values are starting points based on typical consumption, not measurements. Measurements from real devices are welcome through the "Device profile" issue template.
 
@@ -70,7 +72,7 @@ The values are starting points based on typical consumption, not measurements. M
 
 **Recommendation:** in WashData, use the **original plug switch** (the one this integration hides) as the pause/resume switch, not the Advanced Device switch. Pausing turns the plug off from outside this integration. While WashData reports a pause, the integration tolerates that off and does not switch the plug back on.
 
-If the linked WashData device is removed, the coupling is inactive, a repair issue is shown, and the integration uses its own logic. Setup does not fail.
+If the linked WashData device is removed or not loaded, the coupling is inactive, a repair issue is shown, and the integration uses its own logic. Setup does not fail. After WashData is loaded again, reload the Advanced Device entry or restart Home Assistant.
 
 **Program detection?** Use WashData. This integration does not recognise programs.
 

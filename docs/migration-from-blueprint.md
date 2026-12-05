@@ -73,6 +73,6 @@ For event-based automations, see the events and device triggers in the [referenc
 - The blueprint's status for an unavailable plug was never set, because of a typo (`unavaiable`). The integration reports `unavailable` correctly.
 - The idle status used the running duration. The integration has its own idle duration.
 - **Maximum wait (new).** The blueprint has no maximum wait. In the integration, if the device does not reach standby within the maximum wait, the shutdown is cancelled and the plug stays on. The default is 0, which waits without limit.
-- **Lock expiry (new).** A one-time lock expires after a set time, by default 60 minutes. Set the default to 0 for a lock that ends only when the device consumes power again.
+- **Lock expiry (new).** A one-time lock expires after a set time, by default 60 minutes. Set the default to 0 for no expiry: the lock then ends only when a switch-off uses it up, or when it is turned off manually.
 - **Re-enable after external off (new).** Optional, and limited to three attempts.
-- **Missing power data.** The integration keeps the plug on when the power sensor is unavailable or data is missing.
+- **Missing power data.** The integration keeps the plug on when the power sensor is unavailable or data is missing. Auto-off does not fire, and a pending shutdown does not complete, until power data returns.
