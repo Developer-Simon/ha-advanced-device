@@ -1,0 +1,17 @@
+title: Advanced Device
+description: Home Assistant integration that turns a smart plug into its own device.
+url: https://developer-simon.github.io
+baseurl: /ha-advanced-device
+remote_theme: just-the-docs/just-the-docs
+plugins:
+  - jekyll-remote-theme
+  - jekyll-relative-links
+relative_links:
+  enabled: true
+  collections: false
+logo: /assets/icon.svg
+search_enabled: true
+aux_links:
+  GitHub: https://github.com/Developer-Simon/ha-advanced-device
+aux_links_new_tab: true
+back_to_top: true

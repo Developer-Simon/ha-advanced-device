@@ -1,27 +1,31 @@
-<img src="https://raw.githubusercontent.com/Developer-Simon/ha-advanced-device/main/custom_components/advanced_device/brand/icon.png" alt="Advanced Device icon" width="88" align="right">
+<img src="https://raw.githubusercontent.com/Developer-Simon/ha-advanced-device/main/custom_components/advanced_device/brand/icon.png" alt="Advanced Device icon" width="96" align="right">
 
 # Advanced Device
 
-A Home Assistant custom integration that turns a switchable power plug with a power sensor into its own smart device for the appliance plugged into it, such as a washing machine, PC, TV or printer.
+Your washing machine, PC or TV gets its own device in Home Assistant, built from the smart plug it is plugged into.
 
-## Concept
+Advanced Device reads the plug's power draw and tells you whether the appliance is off, in standby or running. It counts every run with its duration, energy and cost. When you switch the plug off, it can wait until the appliance has actually finished, so a nightly "everything off" automation no longer cuts a dishwasher mid-cycle or a PC mid-update.
 
-Each configured plug becomes one Home Assistant device with its own entities. The plug's original switch is hidden, and the new device is the one you control. Status, shutdown protection, cycles and maintenance are tracked and exposed by the integration itself, not written as attributes into entities owned by other integrations.
+<img src="https://raw.githubusercontent.com/Developer-Simon/ha-advanced-device/main/docs/assets/AddDeviceDialog.png" alt="Add device dialog in Home Assistant" width="380">
 
-The focus is on **control, status and protection**. It is not a program recognition engine. For detecting washing programs, remaining time and cycle phases, use [WashData](https://github.com/3dg1luk43/ha_washdata), which this integration can be linked to.
+## What you get
 
-## Features
+- A status sensor for the appliance (`off`, `standby`, `idle`, `running` and a few states in between), worked out from smoothed power with thresholds you can tune.
+- A shutdown lock. A switch-off waits for standby and can run a script first, for example one that shuts a PC down cleanly.
+- A one-time lock that lets one device skip the next switch-off.
+- Optionally, the plug switches back on if something else turns it off while the appliance is running.
+- Duration, energy and cost of each cycle, plus operating hours and a maintenance reminder.
+- A problem sensor for a missing power sensor or a cycle that runs too long.
+- Auto-off after a set time in standby.
+- Profiles with starting values for washing machines, dryers, dishwashers, PCs, TVs, printers and coffee machines.
+- Events, device triggers and actions for your automations.
+- Setup and options in the UI, in English and German.
 
-- **Status from power.** `off`, `starting`, `on`, `standby`, `idle`, `running`, `shutting_down` and `unavailable`, derived from smoothed power with configurable thresholds and durations.
-- **Shutdown lock.** A switch-off waits until the appliance is in standby. An optional action runs first (for example a script that enables the appliance's own shutdown), and a delay and maximum wait can be set.
-- **Re-enable after external off.** If the plug is switched off by something other than this integration while the device is running, it is switched back on, up to three times. This needs the shutdown lock to be on and the option **Switch back on after external off** to be enabled.
-- **One-time lock.** Blocks the next switch-off once, with an optional expiry. Useful for a nightly "everything off" automation.
-- **Cycles and statistics.** Start and end of each run, with duration, energy and cost (when a price sensor is set).
-- **Auto-off.** Switches the plug off after a configurable time in standby.
-- **Device profiles.** Starting values for common appliance types.
-- **Problem and maintenance.** A problem sensor for a missing power sensor or an overlong cycle, and operating hours with a maintenance reminder.
-- **Automation hooks.** Events, device triggers and actions for use in automations.
-- **Fully configurable in the UI.** German and English translations.
+The original plug switch is hidden, so the new device is the only one you control. Program detection is not part of this integration. For washing programs and remaining time, link a [WashData](https://github.com/3dg1luk43/ha_washdata) device; Advanced Device then follows its cycles.
+
+The device page after setup, here with German entity names:
+
+<img src="https://raw.githubusercontent.com/Developer-Simon/ha-advanced-device/main/docs/assets/ConfiguredDevice.png" alt="Device page of a configured Advanced Device" width="640">
 
 ## Installation
 
@@ -31,54 +35,18 @@ The focus is on **control, status and protection**. It is not a program recognit
 2. Search for **Advanced Device** in HACS and download it.
 3. Restart Home Assistant.
 
-## Setup
-
-1. Go to **Settings → Devices & Services → Add Integration** and search for **Advanced Device**.
-2. **Device:** enter a name, choose a profile, select the plug switch and, optionally, the power sensor. Keep "Hide original switch" enabled to use only this integration's switch.
-3. **Power thresholds:** only if a power sensor is set. Values are prefilled from the profile.
-4. **Shutdown lock:** optional. Requires a standby threshold above 0 W.
-5. **Extras:** price sensor, auto-off, maximum cycle duration, maintenance interval, WashData link and status icons.
-
-Every option except the plug switch and power sensor can be changed later under **Configure**. The plug switch and power sensor are changed under **Reconfigure**.
-
-Without a power sensor, the device only tracks on and off. Shutdown lock, cycles and power-based functions are not available.
-
-## Profiles
-
-Profiles set starting values. All values can be changed afterwards.
-
-| Profile | Standby (W / s) | Idle (s) | Running (W / s) | Smoothing (s) | Min. cycle | Shutdown lock | Auto-off |
-|---|---|---|---|---|---|---|---|
-| Generic | 1.0 / 60 | 120 | 10.0 / 30 | 10 | 1 min | no | off |
-| Washing machine | 2.5 / 300 | 600 | 15.0 / 60 | 30 | 10 min | yes | off |
-| Dryer | 1.5 / 300 | 300 | 100.0 / 60 | 30 | 10 min | yes | off |
-| Dishwasher | 1.0 / 300 | 300 | 30.0 / 60 | 30 | 15 min | yes | off |
-| PC | 5.0 / 60 | 600 | 40.0 / 30 | 20 | 1 min | no | off |
-| TV | 3.0 / 60 | 300 | 80.0 / 60 | 30 | 5 min | no | off |
-| Printer | 1.0 / 120 | 300 | 20.0 / 10 | 5 | 30 s | no | 15 min |
-| Coffee machine | 0.5 / 60 | 180 | 800.0 / 30 | 10 | 1 min | no | 30 min |
-
-Washing machine, dryer and dishwasher have auto-off off by default, because a delayed start looks like standby and would be cut off.
-
-The values are starting points based on typical consumption, not measurements. Measurements from real devices are welcome through the "Device profile" issue template.
-
-## WashData
-
-[WashData](https://github.com/3dg1luk43/ha_washdata) (`ha_washdata`) detects cycles and programs. If you select a WashData device under **Extras**:
-
-- Cycles and cycle events follow WashData instead of this integration's own thresholds.
-- The shutdown lock is released only when WashData reports `finished`, `clean`, `off` or `idle`. It is never released while WashData reports `running`, `paused`, `user_paused`, `ending` or `anti_wrinkle`.
-- Program, time remaining and progress sensors are added to the device and mirror WashData.
-
-**Recommendation:** in WashData, use the **original plug switch** (the one this integration hides) as the pause/resume switch, not the Advanced Device switch. Pausing turns the plug off from outside this integration. While WashData reports a pause, the integration tolerates that off and does not switch the plug back on.
-
-If the linked WashData device is removed or not loaded, the coupling is inactive, a repair issue is shown, and the integration uses its own logic. Setup does not fail. After WashData is loaded again, reload the Advanced Device entry or restart Home Assistant.
-
-**Program detection?** Use WashData. This integration does not recognise programs.
+Then go to **Settings → Devices & Services → Add Integration** and pick **Advanced Device**. Setup takes up to four short dialogs. Without a power sensor the device only tracks on and off, and the power-based functions are left out.
 
 ## Documentation
 
-- [Reference: configuration, entities, events, actions and triggers](docs/integration.md)
+The [documentation](https://developer-simon.github.io/ha-advanced-device/) walks through every setup dialog with screenshots and lists everything the integration creates:
+
+- [Configuration](https://developer-simon.github.io/ha-advanced-device/configuration.html): setup dialogs, options and device profiles
+- [Entities](https://developer-simon.github.io/ha-advanced-device/entities.html): entities and status values
+- [Events and actions](https://developer-simon.github.io/ha-advanced-device/events-actions.html): events, actions and device triggers
+- [Behaviour](https://developer-simon.github.io/ha-advanced-device/behaviour.html): switch-off sequence, locks, persistence and WashData
+
+Measurements from real appliances help improve the profiles. Send them through the "Device profile" issue template.
 
 ## Built with AI
 
