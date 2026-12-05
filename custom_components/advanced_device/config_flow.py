@@ -14,6 +14,7 @@ from homeassistant.helpers.selector import (
     BooleanSelector,
     EntitySelector,
     EntitySelectorConfig,
+    IconSelector,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -24,13 +25,18 @@ from homeassistant.helpers.selector import (
 
 from .const import (
     CONF_APPLY_PROFILE,
+    CONF_AUTO_OFF_MIN,
     CONF_DELAY_S,
     CONF_HIDE_ORIGINAL,
+    CONF_ICONS,
     CONF_IDLE_S,
     CONF_LOCK_DEFAULT_MIN,
+    CONF_MAINTENANCE_H,
+    CONF_MAX_CYCLE_MIN,
     CONF_MAX_WAIT_S,
     CONF_POWER_ENTITY,
     CONF_PRE_ACTION,
+    CONF_PRICE_ENTITY,
     CONF_PROFILE,
     CONF_PROTECTION,
     CONF_REENABLE,
@@ -43,7 +49,8 @@ from .const import (
     DEFAULT_LOCK_DEFAULT_MIN,
     DOMAIN,
 )
-from .core.profiles import PROFILES, get_profile
+from .core.model import Status
+from .core.profiles import PROFILES, Profile, get_profile
 
 
 def _watts() -> NumberSelector:
@@ -61,6 +68,12 @@ def _seconds() -> NumberSelector:
 def _minutes() -> NumberSelector:
     return NumberSelector(
         NumberSelectorConfig(mode=NumberSelectorMode.BOX, min=0, step=1, unit_of_measurement="min")
+    )
+
+
+def _hours() -> NumberSelector:
+    return NumberSelector(
+        NumberSelectorConfig(mode=NumberSelectorMode.BOX, min=0, step=1, unit_of_measurement="h")
     )
 
 
@@ -127,6 +140,42 @@ def _protection_schema(defaults: Mapping[str, Any]) -> vol.Schema:
             ): _minutes(),
         }
     )
+
+
+def _icon_defaults(stored: Mapping[str, str], profile: Profile) -> dict[str, str]:
+    """Icon per status: the stored value first, then the profile icon."""
+    return {status.value: stored.get(status.value, profile.icons[status]) for status in Status}
+
+
+def _extras_schema(defaults: Mapping[str, Any], *, has_power: bool) -> vol.Schema:
+    fields: dict[Any, Any] = {}
+    if has_power:
+        fields[
+            vol.Optional(
+                CONF_PRICE_ENTITY,
+                description={"suggested_value": defaults.get(CONF_PRICE_ENTITY)},
+            )
+        ] = EntitySelector(EntitySelectorConfig(domain=["sensor", "input_number"]))
+        fields[vol.Required(CONF_AUTO_OFF_MIN, default=defaults[CONF_AUTO_OFF_MIN])] = _minutes()
+        fields[vol.Required(CONF_MAX_CYCLE_MIN, default=defaults[CONF_MAX_CYCLE_MIN])] = _minutes()
+    fields[vol.Required(CONF_MAINTENANCE_H, default=defaults[CONF_MAINTENANCE_H])] = _hours()
+    for status in Status:
+        fields[vol.Required(f"icon_{status.value}", default=defaults[CONF_ICONS][status.value])] = (
+            IconSelector()
+        )
+    return vol.Schema(fields)
+
+
+def _store_extras(options: dict[str, Any], user_input: Mapping[str, Any], has_power: bool) -> None:
+    """Write the extras form into options. The icon_* form keys are not stored."""
+    options[CONF_ICONS] = {status.value: user_input[f"icon_{status.value}"] for status in Status}
+    options[CONF_MAINTENANCE_H] = user_input[CONF_MAINTENANCE_H]
+    if has_power:
+        options.pop(CONF_PRICE_ENTITY, None)
+        if user_input.get(CONF_PRICE_ENTITY):
+            options[CONF_PRICE_ENTITY] = user_input[CONF_PRICE_ENTITY]
+        options[CONF_AUTO_OFF_MIN] = user_input[CONF_AUTO_OFF_MIN]
+        options[CONF_MAX_CYCLE_MIN] = user_input[CONF_MAX_CYCLE_MIN]
 
 
 _POWER_KEYS = (
@@ -198,7 +247,7 @@ class AdvancedDeviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if user_input.get(CONF_POWER_ENTITY):
                 self._data[CONF_POWER_ENTITY] = user_input[CONF_POWER_ENTITY]
                 return await self.async_step_power()
-            return self._create_entry()
+            return await self.async_step_extras()
 
         return self.async_show_form(step_id="user", data_schema=_user_schema())
 
@@ -232,7 +281,7 @@ class AdvancedDeviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             errors = _validate_protection(self._options[CONF_STANDBY_W], user_input)
             if not errors:
                 self._options.update(user_input)
-                return self._create_entry()
+                return await self.async_step_extras()
             defaults: Mapping[str, Any] = user_input
         else:
             defaults = {
@@ -247,6 +296,28 @@ class AdvancedDeviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             step_id="protection",
             data_schema=_protection_schema(defaults),
             errors=errors,
+        )
+
+    async def async_step_extras(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Last step: price, auto-off, max cycle, maintenance and icons."""
+        has_power = bool(self._data.get(CONF_POWER_ENTITY))
+        if user_input is not None:
+            _store_extras(self._options, user_input, has_power)
+            return self._create_entry()
+
+        profile = get_profile(self._options[CONF_PROFILE])
+        defaults = {
+            CONF_PRICE_ENTITY: None,
+            CONF_AUTO_OFF_MIN: profile.auto_off_s / 60,
+            CONF_MAX_CYCLE_MIN: 0,
+            CONF_MAINTENANCE_H: 0,
+            CONF_ICONS: _icon_defaults({}, profile),
+        }
+        return self.async_show_form(
+            step_id="extras",
+            data_schema=_extras_schema(defaults, has_power=has_power),
         )
 
     def _create_entry(self) -> config_entries.ConfigFlowResult:
@@ -317,8 +388,9 @@ class AdvancedDeviceOptionsFlow(config_entries.OptionsFlowWithReload):
                 profile = get_profile(profile_key)
                 self._options.update(asdict(profile.power))
                 self._options[CONF_PROTECTION] = profile.protection
+                self._options.pop(CONF_ICONS, None)  # falls back to the profile icons
             if not self._has_power():
-                return self.async_create_entry(data=self._options)
+                return await self.async_step_extras()
             return await self.async_step_power()
 
         return self.async_show_form(
@@ -362,7 +434,7 @@ class AdvancedDeviceOptionsFlow(config_entries.OptionsFlowWithReload):
             if not errors:
                 self._options.pop(CONF_PRE_ACTION, None)
                 self._options.update(user_input)
-                return self.async_create_entry(data=self._options)
+                return await self.async_step_extras()
             defaults: Mapping[str, Any] = user_input
         else:
             profile = get_profile(self._options[CONF_PROFILE])
@@ -381,4 +453,26 @@ class AdvancedDeviceOptionsFlow(config_entries.OptionsFlowWithReload):
             step_id="protection",
             data_schema=_protection_schema(defaults),
             errors=errors,
+        )
+
+    async def async_step_extras(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Price, auto-off, max cycle, maintenance and icons; stored values are the defaults."""
+        has_power = self._has_power()
+        if user_input is not None:
+            _store_extras(self._options, user_input, has_power)
+            return self.async_create_entry(data=self._options)
+
+        profile = get_profile(self._options[CONF_PROFILE])
+        defaults = {
+            CONF_PRICE_ENTITY: self._options.get(CONF_PRICE_ENTITY),
+            CONF_AUTO_OFF_MIN: self._options.get(CONF_AUTO_OFF_MIN, profile.auto_off_s / 60),
+            CONF_MAX_CYCLE_MIN: self._options.get(CONF_MAX_CYCLE_MIN, 0),
+            CONF_MAINTENANCE_H: self._options.get(CONF_MAINTENANCE_H, 0),
+            CONF_ICONS: _icon_defaults(self._options.get(CONF_ICONS, {}), profile),
+        }
+        return self.async_show_form(
+            step_id="extras",
+            data_schema=_extras_schema(defaults, has_power=has_power),
         )

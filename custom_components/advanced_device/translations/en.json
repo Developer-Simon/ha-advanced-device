@@ -51,6 +51,29 @@
           "lock_default_min": "Default duration of a one-time lock. 0 means it only ends when the device consumes power again."
         }
       },
+      "extras": {
+        "title": "Extras",
+        "description": "Optional functions. Auto-off and cycle limit need a power sensor.",
+        "data": {
+          "price_entity": "Electricity price sensor (optional)",
+          "auto_off_min": "Auto-off after standby (min, 0 = off)",
+          "max_cycle_min": "Maximum cycle duration (min, 0 = off)",
+          "maintenance_h": "Maintenance interval (operating hours, 0 = off)",
+          "icon_off": "Icon: off",
+          "icon_starting": "Icon: starting",
+          "icon_on": "Icon: on",
+          "icon_standby": "Icon: standby",
+          "icon_idle": "Icon: idle",
+          "icon_running": "Icon: running",
+          "icon_shutting_down": "Icon: shutting down",
+          "icon_unavailable": "Icon: unavailable"
+        },
+        "data_description": {
+          "price_entity": "Electricity price for cost calculation: a sensor or an input number.",
+          "auto_off_min": "Switches the device off after this long in uninterrupted standby.",
+          "maintenance_h": "Operating hours until maintenance is due. 0 disables the reminder."
+        }
+      },
       "reconfigure": {
         "title": "Reconfigure device",
         "description": "Change the plug switch or the power sensor. The device is reloaded afterwards.",
@@ -118,6 +141,24 @@
           "max_wait_s": "Maximum wait (s, 0 = unlimited)",
           "reenable": "Switch back on after external off",
           "lock_default_min": "Default expiry of one-time lock (min, 0 = only by consumption)"
+        }
+      },
+      "extras": {
+        "title": "Extras",
+        "description": "Optional functions. Auto-off and cycle limit need a power sensor.",
+        "data": {
+          "price_entity": "Electricity price sensor (optional)",
+          "auto_off_min": "Auto-off after standby (min, 0 = off)",
+          "max_cycle_min": "Maximum cycle duration (min, 0 = off)",
+          "maintenance_h": "Maintenance interval (operating hours, 0 = off)",
+          "icon_off": "Icon: off",
+          "icon_starting": "Icon: starting",
+          "icon_on": "Icon: on",
+          "icon_standby": "Icon: standby",
+          "icon_idle": "Icon: idle",
+          "icon_running": "Icon: running",
+          "icon_shutting_down": "Icon: shutting down",
+          "icon_unavailable": "Icon: unavailable"
         }
       }
     },

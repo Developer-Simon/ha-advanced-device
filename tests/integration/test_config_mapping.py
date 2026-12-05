@@ -65,3 +65,24 @@ def test_pre_action_flag():
 
     assert with_action.has_pre_action is True
     assert without.has_pre_action is False
+
+
+def test_auto_off_and_max_cycle_minutes_become_seconds():
+    config = build_machine_config(
+        {"switch_entity": "switch.x", "power_entity": POWER},
+        {"profile": "generic", "auto_off_min": 30, "max_cycle_min": 90, "maintenance_h": 100},
+    )
+
+    assert config.auto_off_s == 1800
+    assert config.max_cycle_s == 5400
+    assert config.maintenance_interval_h == 100
+
+
+def test_cycle_timers_stay_off_without_power():
+    config = build_machine_config(
+        {"switch_entity": "switch.x"},
+        {"profile": "generic", "auto_off_min": 30, "max_cycle_min": 90},
+    )
+
+    assert config.auto_off_s == 0
+    assert config.max_cycle_s == 0

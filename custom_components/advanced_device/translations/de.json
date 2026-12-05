@@ -51,6 +51,29 @@
           "lock_default_min": "Standarddauer einer Einmal-Sperre. 0 bedeutet, sie endet erst, wenn das Gerät wieder Strom verbraucht."
         }
       },
+      "extras": {
+        "title": "Extras",
+        "description": "Optionale Funktionen. Auto-Off und Zyklusgrenze erfordern einen Leistungssensor.",
+        "data": {
+          "price_entity": "Strompreis-Sensor (optional)",
+          "auto_off_min": "Auto-Off nach Standby (min, 0 = aus)",
+          "max_cycle_min": "Max. Zyklusdauer (min, 0 = aus)",
+          "maintenance_h": "Wartungsintervall (Betriebsstunden, 0 = aus)",
+          "icon_off": "Icon: Aus",
+          "icon_starting": "Icon: Startet",
+          "icon_on": "Icon: Ein",
+          "icon_standby": "Icon: Standby",
+          "icon_idle": "Icon: Leerlauf",
+          "icon_running": "Icon: Läuft",
+          "icon_shutting_down": "Icon: Schaltet ab",
+          "icon_unavailable": "Icon: Nicht verfügbar"
+        },
+        "data_description": {
+          "price_entity": "Strompreis für die Kostenberechnung: ein Sensor oder eine Input-Number.",
+          "auto_off_min": "Schaltet das Gerät nach dieser Zeit ununterbrochenem Standby aus.",
+          "maintenance_h": "Betriebsstunden bis zur Wartung. 0 deaktiviert die Erinnerung."
+        }
+      },
       "reconfigure": {
         "title": "Gerät neu konfigurieren",
         "description": "Steckdosen-Switch oder Leistungssensor ändern. Das Gerät wird danach neu geladen.",
@@ -118,6 +141,24 @@
           "max_wait_s": "Maximale Wartezeit (s, 0 = unbegrenzt)",
           "reenable": "Bei externem Abschalten wieder einschalten",
           "lock_default_min": "Standard-Ablaufzeit der Einmal-Sperre (min, 0 = nur durch Verbrauch)"
+        }
+      },
+      "extras": {
+        "title": "Extras",
+        "description": "Optionale Funktionen. Auto-Off und Zyklusgrenze erfordern einen Leistungssensor.",
+        "data": {
+          "price_entity": "Strompreis-Sensor (optional)",
+          "auto_off_min": "Auto-Off nach Standby (min, 0 = aus)",
+          "max_cycle_min": "Max. Zyklusdauer (min, 0 = aus)",
+          "maintenance_h": "Wartungsintervall (Betriebsstunden, 0 = aus)",
+          "icon_off": "Icon: Aus",
+          "icon_starting": "Icon: Startet",
+          "icon_on": "Icon: Ein",
+          "icon_standby": "Icon: Standby",
+          "icon_idle": "Icon: Leerlauf",
+          "icon_running": "Icon: Läuft",
+          "icon_shutting_down": "Icon: Schaltet ab",
+          "icon_unavailable": "Icon: Nicht verfügbar"
         }
       }
     },

@@ -22,5 +22,11 @@ CONF_MAX_WAIT_S = "max_wait_s"
 CONF_REENABLE = "reenable"
 CONF_LOCK_DEFAULT_MIN = "lock_default_min"
 CONF_APPLY_PROFILE = "apply_profile"
+CONF_PRICE_ENTITY = "price_entity"
+CONF_AUTO_OFF_MIN = "auto_off_min"
+CONF_MAX_CYCLE_MIN = "max_cycle_min"
+CONF_MAINTENANCE_H = "maintenance_h"
+CONF_ICONS = "icons"
+CONF_WASHDATA_ENTRY = "washdata_entry"  # Platzhalter, Feld folgt mit ha_washdata (Task 17)
 
 DEFAULT_LOCK_DEFAULT_MIN = 60

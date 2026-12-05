@@ -2,11 +2,13 @@
 
 from unittest.mock import patch
 
+import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.advanced_device.const import DOMAIN
+from custom_components.advanced_device.core.model import Status
 from custom_components.advanced_device.core.profiles import PROFILES
 
 SWITCH = "switch.washer_plug"
@@ -52,6 +54,47 @@ async def _open_options(hass, entry):
     return await hass.config_entries.options.async_init(entry.entry_id)
 
 
+def _extras_input(**overrides):
+    data = {
+        "maintenance_h": 0,
+        **{f"icon_{status.value}": icon for status, icon in PROFILES["generic"].icons.items()},
+    }
+    data.update(overrides)
+    return data
+
+
+async def _to_extras(hass, entry, *, apply_profile=False):
+    """Walk the options flow through init, power and protection up to the extras step."""
+    result = await _open_options(hass, entry)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"profile": "generic", "apply_profile": apply_profile, "hide_original": True},
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            "standby_w": 5.0,
+            "standby_s": 60,
+            "idle_s": 120,
+            "running_w": 10.0,
+            "running_s": 30,
+            "smoothing_s": 10,
+        },
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            "protection": False,
+            "delay_s": 0,
+            "max_wait_s": 0,
+            "reenable": False,
+            "lock_default_min": 60,
+        },
+    )
+    assert result["step_id"] == "extras"
+    return result
+
+
 async def test_options_profile_change_keeps_values(hass):
     entry = _entry(hass)
     with patch("custom_components.advanced_device.async_setup_entry", return_value=True):
@@ -82,6 +125,9 @@ async def test_options_profile_change_keeps_values(hass):
                 "reenable": False,
                 "lock_default_min": 60,
             },
+        )
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], _extras_input()
         )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -128,6 +174,10 @@ async def test_options_profile_change_applies_when_asked(hass):
                 "reenable": False,
                 "lock_default_min": 60,
             },
+        )
+        assert result["step_id"] == "extras"
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], _extras_input()
         )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -182,7 +232,7 @@ async def test_reconfigure_changes_entities(hass):
     assert entry.data["power_entity"] == POWER
 
 
-async def test_options_without_power_only_init_step(hass):
+async def test_options_without_power_goes_to_extras(hass):
     entry = _entry(hass, power=False, options={"profile": "generic", "hide_original": True})
     with patch("custom_components.advanced_device.async_setup_entry", return_value=True):
         result = await _open_options(hass, entry)
@@ -190,6 +240,52 @@ async def test_options_without_power_only_init_step(hass):
             result["flow_id"],
             {"profile": "tv", "apply_profile": False, "hide_original": False},
         )
+        assert result["step_id"] == "extras"
+        fields = {str(marker.schema) for marker in result["data_schema"].schema}
+        assert "maintenance_h" in fields
+        assert "price_entity" not in fields
+        assert "auto_off_min" not in fields
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], _extras_input()
+        )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"] == {"profile": "tv", "hide_original": False}
+    assert result["data"]["profile"] == "tv"
+    assert result["data"]["hide_original"] is False
+    assert "standby_w" not in result["data"]
+
+
+async def test_options_extras_roundtrip(hass):
+    entry = _entry(hass)
+    with patch("custom_components.advanced_device.async_setup_entry", return_value=True):
+        result = await _to_extras(hass, entry)
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            _extras_input(
+                price_entity="input_number.price",
+                auto_off_min=45,
+                max_cycle_min=120,
+                maintenance_h=50,
+                icon_off="mdi:lightbulb",
+            ),
+        )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["price_entity"] == "input_number.price"
+    assert entry.options["auto_off_min"] == 45
+    assert entry.options["max_cycle_min"] == 120
+    assert entry.options["maintenance_h"] == 50
+    assert entry.options["icons"]["off"] == "mdi:lightbulb"
+    assert entry.options["icons"]["on"] == PROFILES["generic"].icons[Status.ON]
+    assert not any(key.startswith("icon_") for key in entry.options)
+
+    with patch("custom_components.advanced_device.async_setup_entry", return_value=True):
+        result = await _to_extras(hass, entry)
+    defaults = {
+        marker.schema: marker.default()
+        for marker in result["data_schema"].schema
+        if marker.default is not vol.UNDEFINED
+    }
+    assert defaults["auto_off_min"] == 45
+    assert defaults["max_cycle_min"] == 120
+    assert defaults["maintenance_h"] == 50
+    assert defaults["icon_off"] == "mdi:lightbulb"
