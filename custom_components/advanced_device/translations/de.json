@@ -171,6 +171,9 @@
     "switch": {
       "protection": {
         "name": "Abschaltsperre"
+      },
+      "one_time_lock": {
+        "name": "Einmal-Sperre"
       }
     },
     "sensor": {
@@ -210,6 +213,9 @@
       },
       "operating_hours_since_maintenance": {
         "name": "Betriebsstunden seit Wartung"
+      },
+      "one_time_lock_until": {
+        "name": "Einmal-Sperre bis"
       }
     },
     "binary_sensor": {
@@ -226,12 +232,54 @@
     "button": {
       "reset_maintenance": {
         "name": "Wartung zurücksetzen"
+      },
+      "force_off": {
+        "name": "Sofort ausschalten"
       }
     }
   },
   "exceptions": {
     "protection_needs_standby": {
       "message": "Die Abschaltsperre braucht eine Standby-Schwelle über 0 W."
+    },
+    "unknown_device": {
+      "message": "Unbekanntes Advanced-Device-Gerät: {device_id}"
+    }
+  },
+  "services": {
+    "force_off": {
+      "name": "Sofort ausschalten",
+      "description": "Schaltet die Steckdose jetzt aus und ignoriert dabei eine Einmal-Sperre.",
+      "fields": {
+        "device_id": {
+          "name": "Gerät",
+          "description": "Advanced-Device-Geräte, die ausgeschaltet werden."
+        }
+      }
+    },
+    "lock_shutdown": {
+      "name": "Ausschalten sperren",
+      "description": "Sperrt den nächsten Aus-Befehl einmalig für eine festgelegte Zeit.",
+      "fields": {
+        "device_id": {
+          "name": "Gerät",
+          "description": "Advanced-Device-Geräte, die gesperrt werden."
+        },
+        "duration": {
+          "name": "Dauer",
+          "description": "Wie lange die Sperre gilt. Leer übernimmt den Standard aus den Optionen."
+        }
+      }
+    },
+    "unlock_shutdown": {
+      "name": "Ausschalten entsperren",
+      "description": "Hebt die Einmal-Sperre auf.",
+      "fields": {
+        "device_id": {
+          "name": "Gerät",
+          "description": "Advanced-Device-Geräte, deren Sperre aufgehoben wird."
+        }
+      }
     }
   }
 }

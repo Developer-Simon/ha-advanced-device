@@ -17,7 +17,7 @@ def unique_id(entry: AdvancedDeviceConfigEntry, key: str) -> str:
 
 def expected_keys(entry: AdvancedDeviceConfigEntry) -> set[str]:
     """Return the keys of all entities this entry should have, given its data and options."""
-    keys = {"main", "status"}
+    keys = {"main", "status", "one_time_lock", "one_time_lock_until", "force_off"}
     if entry.data.get(CONF_POWER_ENTITY):
         keys |= {
             "protection",

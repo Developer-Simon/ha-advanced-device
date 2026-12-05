@@ -3,6 +3,9 @@
     "switch": {
       "protection": {
         "default": "mdi:shield-lock"
+      },
+      "one_time_lock": {
+        "default": "mdi:timer-lock-outline"
       }
     },
     "sensor": {
@@ -32,6 +35,9 @@
       },
       "operating_hours_since_maintenance": {
         "default": "mdi:tools"
+      },
+      "one_time_lock_until": {
+        "default": "mdi:lock-clock"
       }
     },
     "binary_sensor": {
@@ -42,7 +48,21 @@
     "button": {
       "reset_maintenance": {
         "default": "mdi:wrench-check"
+      },
+      "force_off": {
+        "default": "mdi:power-plug-off"
       }
+    }
+  },
+  "services": {
+    "force_off": {
+      "service": "mdi:power-plug-off"
+    },
+    "lock_shutdown": {
+      "service": "mdi:timer-lock-outline"
+    },
+    "unlock_shutdown": {
+      "service": "mdi:lock-open-variant-outline"
     }
   }
 }

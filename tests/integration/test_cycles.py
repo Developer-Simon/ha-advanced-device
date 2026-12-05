@@ -110,6 +110,9 @@ async def test_no_power_entities_only_operating_hours(hass, entry_no_power):
     assert registered == {
         f"{entry.entry_id}_main",
         f"{entry.entry_id}_status",
+        f"{entry.entry_id}_one_time_lock",
+        f"{entry.entry_id}_one_time_lock_until",
+        f"{entry.entry_id}_force_off",
         f"{entry.entry_id}_operating_hours",
         f"{entry.entry_id}_operating_hours_since_maintenance",
     }

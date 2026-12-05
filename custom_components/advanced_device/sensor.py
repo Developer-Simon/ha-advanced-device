@@ -41,6 +41,7 @@ async def async_setup_entry(
         entities.append(AdvancedDeviceLastCycleEndSensor(entry))
     if "cycles" in keys:
         entities.append(AdvancedDeviceCyclesSensor(entry))
+    entities.append(AdvancedDeviceOneTimeLockUntilSensor(entry))
     if "operating_hours" in keys:
         entities.append(AdvancedDeviceOperatingHoursSensor(entry))
     if "operating_hours_since_maintenance" in keys:
@@ -147,6 +148,22 @@ class AdvancedDeviceCyclesSensor(AdvancedDeviceEntity, SensorEntity):
     @property
     def native_value(self) -> int:
         return self._runtime.machine.cycles_total
+
+
+class AdvancedDeviceOneTimeLockUntilSensor(AdvancedDeviceEntity, SensorEntity):
+    """Time at which the one-time lock expires; empty when inactive or without expiry."""
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, entry: AdvancedDeviceConfigEntry) -> None:
+        super().__init__(entry, "one_time_lock_until")
+
+    @property
+    def native_value(self) -> datetime | None:
+        machine = self._runtime.machine
+        if not machine.lock_active or not machine.lock_until:
+            return None
+        return dt_util.utc_from_timestamp(machine.lock_until)
 
 
 class AdvancedDeviceOperatingHoursSensor(AdvancedDeviceEntity, SensorEntity):

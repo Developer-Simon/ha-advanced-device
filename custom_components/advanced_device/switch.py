@@ -23,7 +23,10 @@ async def async_setup_entry(
 ) -> None:
     """Add the main switch, and the shutdown lock when a power sensor exists."""
     keys = expected_keys(entry)
-    entities: list[SwitchEntity] = [AdvancedDeviceMainSwitch(entry)]
+    entities: list[SwitchEntity] = [
+        AdvancedDeviceMainSwitch(entry),
+        AdvancedDeviceOneTimeLockSwitch(entry),
+    ]
     if "protection" in keys:
         entities.append(AdvancedDeviceProtectionSwitch(entry))
     async_add_entities(entities)
@@ -57,6 +60,23 @@ class AdvancedDeviceMainSwitch(AdvancedDeviceEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._runtime.async_turn_off()
+
+
+class AdvancedDeviceOneTimeLockSwitch(AdvancedDeviceEntity, SwitchEntity):
+    """Blocks the next switch-off command once; expires after the default or a set time."""
+
+    def __init__(self, entry: AdvancedDeviceConfigEntry) -> None:
+        super().__init__(entry, "one_time_lock")
+
+    @property
+    def is_on(self) -> bool:
+        return self._runtime.machine.lock_active
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._runtime.async_lock_once(None)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._runtime.async_unlock_once()
 
 
 class AdvancedDeviceProtectionSwitch(AdvancedDeviceEntity, SwitchEntity):

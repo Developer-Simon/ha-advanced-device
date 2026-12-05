@@ -171,6 +171,9 @@
     "switch": {
       "protection": {
         "name": "Shutdown lock"
+      },
+      "one_time_lock": {
+        "name": "One-time lock"
       }
     },
     "sensor": {
@@ -210,6 +213,9 @@
       },
       "operating_hours_since_maintenance": {
         "name": "Operating hours since maintenance"
+      },
+      "one_time_lock_until": {
+        "name": "One-time lock until"
       }
     },
     "binary_sensor": {
@@ -226,12 +232,54 @@
     "button": {
       "reset_maintenance": {
         "name": "Reset maintenance"
+      },
+      "force_off": {
+        "name": "Force off"
       }
     }
   },
   "exceptions": {
     "protection_needs_standby": {
       "message": "The shutdown lock needs a standby threshold above 0 W."
+    },
+    "unknown_device": {
+      "message": "Unknown Advanced Device: {device_id}"
+    }
+  },
+  "services": {
+    "force_off": {
+      "name": "Force off",
+      "description": "Switches the plug off now, ignoring a one-time lock.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "Advanced Device entries to switch off."
+        }
+      }
+    },
+    "lock_shutdown": {
+      "name": "Lock shutdown",
+      "description": "Blocks the next switch-off once, for a set time.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "Advanced Device entries to lock."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "How long the lock lasts. Empty uses the default from the options."
+        }
+      }
+    },
+    "unlock_shutdown": {
+      "name": "Unlock shutdown",
+      "description": "Removes the one-time lock.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "Advanced Device entries to unlock."
+        }
+      }
     }
   }
 }

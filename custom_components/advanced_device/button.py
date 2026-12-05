@@ -1,4 +1,4 @@
-"""Maintenance reset button."""
+"""Force-off and maintenance reset buttons."""
 
 from __future__ import annotations
 
@@ -16,9 +16,21 @@ async def async_setup_entry(
     entry: AdvancedDeviceConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Add the maintenance reset button when a maintenance interval is set."""
+    """Add the force-off button always, and the maintenance reset when an interval is set."""
+    entities: list[ButtonEntity] = [AdvancedDeviceForceOffButton(entry)]
     if "reset_maintenance" in expected_keys(entry):
-        async_add_entities([AdvancedDeviceResetMaintenanceButton(entry)])
+        entities.append(AdvancedDeviceResetMaintenanceButton(entry))
+    async_add_entities(entities)
+
+
+class AdvancedDeviceForceOffButton(AdvancedDeviceEntity, ButtonEntity):
+    """Switches the plug off now, ignoring and clearing a one-time lock."""
+
+    def __init__(self, entry: AdvancedDeviceConfigEntry) -> None:
+        super().__init__(entry, "force_off")
+
+    async def async_press(self) -> None:
+        await self._runtime.async_force_off()
 
 
 class AdvancedDeviceResetMaintenanceButton(AdvancedDeviceEntity, ButtonEntity):

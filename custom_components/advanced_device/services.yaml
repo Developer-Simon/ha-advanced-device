@@ -1,0 +1,30 @@
+force_off:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: advanced_device
+          multiple: true
+
+lock_shutdown:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: advanced_device
+          multiple: true
+    duration:
+      required: false
+      selector:
+        duration:
+
+unlock_shutdown:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: advanced_device
+          multiple: true
