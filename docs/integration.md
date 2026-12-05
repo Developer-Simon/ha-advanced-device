@@ -217,7 +217,7 @@ The integration must not switch a device off unexpectedly. If the state is uncle
 
 Cycle counter, operating hours, maintenance counter, last cycle values and the one-time lock expiry are stored with Home Assistant's storage helper. They survive restarts.
 
-A running cycle is stored too, with its start time and the energy up to the last update. After a restart the cycle continues with its original start and no new cycle starts. Energy from the last seconds before the restart may be missing.
+Without WashData, a running cycle is stored too, with its start time and the energy up to the last update. After a restart the cycle continues with its original start, and no new cycle starts. The downtime counts towards the duration: if the cycle ends soon after the restart, `duration_s` is measured from the original start. Energy from the last seconds before the restart may be missing. With WashData linked, no cycle is stored, and the cycle state comes from WashData again after a restart.
 
 ### Removing the entry
 
@@ -230,5 +230,5 @@ See the [WashData section in the README](../README.md#washdata). In short:
 - Cycle events and cycle sensors come from WashData when a WashData device is linked.
 - The shutdown lock is released only in WashData states `finished`, `clean`, `off` and `idle`.
 - Use the original plug switch, not the Advanced Device switch, as WashData's pause/resume switch.
-- A linked WashData entry that is not loaded when the device is set up is not used: the device uses its own cycle logic and shows a repair issue. After WashData is loaded, reload the Advanced Device entry or restart Home Assistant.
+- A linked WashData entry that is not loaded when the device is set up is not used: the device uses its own cycle logic and shows a repair issue. This includes a WashData entry that is still retrying its setup when Home Assistant starts. After WashData is loaded, reload the Advanced Device entry or restart Home Assistant.
 - To remove a stale link, open the options and save the **Extras** step.

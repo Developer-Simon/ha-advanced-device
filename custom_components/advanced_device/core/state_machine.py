@@ -108,9 +108,10 @@ class DeviceMachine:
             return []
         if state is not PlugState.ON:
             self._feed_gap(ts)
+        first_reading = self._plug is None
         self._plug = state
         self._sync_counting(ts)
-        if state is not PlugState.ON:
+        if state is PlugState.OFF:
             self._power_missing = False
             self._last_raw = None
             self._settle_until = None
@@ -136,7 +137,7 @@ class DeviceMachine:
             self._auto_off_fired = False
             self._set_status(ts, Status.UNAVAILABLE)
             return []
-        if not self._expect_off and self._may_reenable():
+        if not first_reading and not self._expect_off and self._may_reenable():
             self._reenable_count += 1
             self._reenabling = True
             return [
@@ -312,7 +313,7 @@ class DeviceMachine:
             "operating_s_total": self._counter.total_s,
             "operating_s_since_maintenance": self._counter.since_maintenance_s,
             "cycle": None
-            if not self._cycle.active or self._cycle.started_at is None
+            if self._cfg.washdata or not self._cycle.active or self._cycle.started_at is None
             else {"start": self._cycle.started_at, "energy_ws": self._cycle.energy_ws},
         }
 
@@ -332,7 +333,8 @@ class DeviceMachine:
         self._counter.since_maintenance_s = (
             _as_float(data.get("operating_s_since_maintenance"), 0.0) or 0.0
         )
-        self._restore_cycle(data.get("cycle"), now)
+        if not self._cfg.washdata:
+            self._restore_cycle(data.get("cycle"), now)
 
     def _restore_cycle(self, value: object, now: float) -> None:
         if not isinstance(value, dict):
@@ -554,7 +556,7 @@ class DeviceMachine:
 
     def _set_status(self, ts: float, status: Status) -> None:
         if status is Status.STANDBY:
-            if self._standby_since is None:
+            if self._standby_since is None and not self._power_missing:
                 self._standby_since = ts
         else:
             self._standby_since = None

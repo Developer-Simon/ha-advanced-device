@@ -114,3 +114,28 @@ def test_restore_invalid_cycle_ignored(make):
     m = make(min_cycle_s=0)
     m.restore({"version": 1, "cycle": {"start": "x", "energy_ws": 1}}, now=0)
     assert not m.cycle_active
+
+
+def test_no_reenable_on_first_plug_reading_after_restore(make):
+    # WashData owns the cycle, so the plug reading starts the switch-off check.
+    m = make(
+        washdata=True,
+        protection=True,
+        delay_s=30,
+        max_wait_s=600,
+        has_pre_action=True,
+        reenable_on_external_off=True,
+    )
+    m.on_washdata_cycle(0, True)
+    acts = m.on_plug(20, PlugState.OFF)
+    assert SwitchPlug(True) not in acts
+
+
+def test_washdata_cycle_not_persisted(make):
+    m = make(washdata=True, min_cycle_s=0)
+    m.on_plug(0, PlugState.ON)
+    m.on_washdata_cycle(5, True)
+    assert m.snapshot()["cycle"] is None
+    m2 = make(washdata=True, min_cycle_s=0)
+    m2.restore({"version": 1, "cycle": {"start": 5, "energy_ws": 0.0}}, now=10)
+    assert not m2.cycle_active

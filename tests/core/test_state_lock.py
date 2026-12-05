@@ -113,11 +113,25 @@ def test_external_off_counter_resets_after_give_up(m_running_reenable):
 
 
 def test_turn_on_clears_pending_reenable(m_running_reenable):
-    m_running_reenable.on_plug(30, PlugState.OFF)  # re-enable pending
-    m_running_reenable.turn_on(31)
-    assert m_running_reenable.on_plug(32, PlugState.ON) == []
-    # Zyklus lief weiter, das bestätigte Band bleibt RUNNING (kein STARTING mehr)
-    assert m_running_reenable.status is Status.RUNNING
+    m = m_running_reenable
+    reenable = [SwitchPlug(True), FireEvent("shutdown_blocked", {"reason": "external_off"})]
+    # Three external offs are re-enabled; the plug reports ON again after each one.
+    assert m.on_plug(30, PlugState.OFF) == reenable
+    assert m.on_plug(31, PlugState.ON) == []
+    assert m.on_plug(40, PlugState.OFF) == reenable
+    assert m.on_plug(41, PlugState.ON) == []
+    # Third re-enable still pending when the user turns on: turn_on resets the counter.
+    assert m.on_plug(50, PlugState.OFF) == reenable
+    assert m.turn_on(51) == [SwitchPlug(True)]
+    # The ON reading after turn_on is processed normally (not swallowed by the pending re-enable).
+    assert m.on_plug(52, PlugState.ON) == []
+    assert m.status is Status.RUNNING
+    # A fourth external off is re-enabled again, so the counter was reset.
+    assert m.on_plug(60, PlugState.OFF) == reenable
+    assert m.on_plug(61, PlugState.ON) == []
+    m.on_power(62, 1)
+    m.on_tick(122)
+    assert m.status is Status.STANDBY
 
 
 def test_auto_off_not_rearmed_by_abort(make):
@@ -147,3 +161,20 @@ def test_auto_off_restarts_after_power_returns(m_standby_autooff):
     m.on_power(1000, 1)  # neue Standby-Phase beginnt mit dem bestätigenden Messwert
     assert m.on_tick(1299) == []
     assert m.on_tick(1300) == [SwitchPlug(False)]
+
+
+def test_power_then_plug_unavailable_no_auto_off(make):
+    m = make(washdata=True, auto_off_s=300)
+    m.on_plug(0, PlugState.ON)
+    m.on_washdata_cycle(0, True)
+    m.on_power(0, 1)
+    m.on_tick(60)
+    assert m.status is Status.STANDBY
+    m.on_power(70, None)
+    m.on_plug(80, PlugState.UNAVAILABLE)
+    m.on_plug(90, PlugState.ON)
+    acts = []
+    for ts in range(100, 1091, 10):
+        acts += m.on_tick(ts)
+    assert SwitchPlug(False) not in acts
+    assert "power_missing" in m.problems
