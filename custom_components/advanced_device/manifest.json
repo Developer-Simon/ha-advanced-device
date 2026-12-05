@@ -1,0 +1,17 @@
+{
+  "domain": "advanced_device",
+  "name": "Advanced Device",
+  "after_dependencies": [
+    "ha_washdata"
+  ],
+  "codeowners": [
+    "@Developer-Simon"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/Developer-Simon/ha-advanced-device",
+  "integration_type": "device",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/Developer-Simon/ha-advanced-device/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

@@ -1,0 +1,455 @@
+blueprint:
+  name: "🔝 Advanced devices"
+  author: DevSimon
+  homeassistant:
+    min_version: 2024.6.0
+  description: 
+    "🔝 Advance your devices by an operation state, shutdown protection, delays, etc...\n\n
+  
+    This blueprint enables you to enhance your local power plugs by interpreting its power consumption and additional inputs.\n\n
+
+    This automation is based on the Pyhton script 'ps_hassio_entities'.\n
+    [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=pmazz&repository=ps_hassio_entities&category=python_script)"
+  domain: automation
+  input:
+    device_section:
+      name: Device variables
+      icon: mdi:devices
+      collapsed: false
+      input:
+        input_switch_state:
+          name: "{} Status switch"
+          description: "`switch` `status` \n\n
+          Switch of the power plug to be controlled.\n
+          Its recommended to use an UI configured template switch, to avoid overwrites from e.g. an integration.\n"
+          selector:
+            entity:
+              filter:
+              - domain: switch
+        input_switch_action:
+          name: "0|1 Action switch"
+          description: "`switch` `action` \n\n
+          Switch that the switching commands should be forwarded to.\n
+          Only works if the state switch is a template switch fireing events like described in the blueprints description"
+          default:
+          selector:
+            entity:
+              filter:
+              - domain: switch
+        input_power_entity:
+          name: "🔌 Power sensor"
+          description: "`power` \n\n
+          Power sensor of the plug to be monitored.\n"
+          selector:
+            entity:
+              filter:
+              - device_class: power
+    power_section:
+      name: Power configuration
+      icon: mdi:flash-auto
+      collapsed: true
+      input: 
+        input_power_standby_threshold:
+          name: "📴 Standby threshold"
+          default: 0
+          selector: 
+            number:
+              min: 0
+              max: 1000
+              step: 0.5
+              mode: box
+              unit_of_measurement: "W"
+        input_power_standby_duration:
+          name: "📴 Standby duration"
+          default: 10
+          selector: 
+            number:
+              min: 0
+              max: 60
+              step: 1
+              unit_of_measurement: "seconds"
+        input_power_running_threshold:
+          name: "🔄 Running threshold"
+          default: 0
+          selector: 
+            number:
+              min: 0
+              max: 1000
+              step: 0.5
+              mode: box
+              unit_of_measurement: "W"
+        input_power_running_duration:
+          name: "🔄 Running duration"
+          default: 10
+          selector: 
+            number:
+              min: 0
+              max: 60
+              step: 1
+              unit_of_measurement: "seconds"
+    icon_section:
+      name: Target icons
+      icon: mdi:image-edit
+      collapsed: true
+      input: 
+        input_icon_on:
+          name: "🟢 Enabled icon"
+          default: mdi:toggle-switch-variant
+          selector:
+            icon:
+              placeholder: mdi:toggle-switch-variant
+        input_icon_off:
+          name: "🔴 Disabled icon"
+          default: mdi:toggle-switch-variant-off
+          selector:
+            icon:
+              placeholder: mdi:toggle-switch-variant-off
+        input_icon_running:
+          name: "🔵 Running icon"
+          default: mdi:sync-circle
+          selector:
+            icon:
+              placeholder: mdi:sync-circle
+        input_icon_unavailable:
+          name: "🟠 Unavailable icon"
+          default: mdi:alert-circle
+          selector:
+            icon:
+              placeholder: mdi:alert-circle
+    shutdown_protect_section:
+      name: Shutdown protection/delay
+      icon: mdi:flash-off
+      collapsed: true
+      input:
+        input_bool_protect_shutdown:
+          name: "🛡 Enable shutdown protection"
+          default: false
+          selector:
+            boolean:
+        input_action_before_shutdown:
+          name: "⚡ Action to enable shutdown"
+          default: 
+          selector:
+            action:
+        input_delay_before_off:
+          name: "⏳ Delay between standby and shutdown"
+          default: 0
+          selector: 
+            number:
+              min: 0
+              max: 120
+              step: 1
+              unit_of_measurement: "seconds"
+        input_switch_force_enabled:
+          name: "⏩ Switch force enabled"
+          default: 
+          selector:
+            entity:
+              filter:
+              - domain: switch
+    attribute_section:
+      name: Attribute configuration
+      icon: mdi:list-status
+      collapsed: true
+      input:
+        input_name_status:
+          name: "🔂 Status attribute name"
+          default: "status"
+          selector:
+            text:
+              # multiple: true
+trigger_variables:
+  input_switch_state: !input input_switch_state
+  input_power_standby_threshold: !input input_power_standby_threshold
+  input_delay_before_off: !input input_delay_before_off
+trigger:
+- platform: state
+  id: trig_on
+  entity_id: !input input_switch_state
+  to: "on"
+  from: "off"
+- platform: state
+  id: trig_refresh
+  entity_id: !input input_switch_state
+  to: "on"
+  from: unavaiable
+- platform: state
+  entity_id: !input input_switch_state
+  id: trig_off
+  to: "off"
+- platform: state
+  id: trig_unavaiable
+  entity_id: !input input_switch_state
+  to: unavaiable
+- platform: event
+  id: trig_event_targeted
+  event_type: advanced_device_event
+  event_data:
+    target: !input input_switch_state
+- platform: template
+  id: trig_shutdown
+  # value_template: "{{ false if state_attr(input_switch_state, 'shutdown') == '' else as_datetime(state_attr(input_switch_state, 'shutdown')) >= now() }}"
+  # value_template: "{{ 0 if state_attr(input_switch_state, 'shutdown') == None or state_attr(input_switch_state, 'shutdown') == 'waiting for standby' else as_datetime(state_attr(input_switch_state, 'shutdown')) < now() }}"
+  value_template: "{{ state_attr(input_switch_state, 'shutdown') != None and state_attr(input_switch_state, 'shutdown') != 'waiting for standby' }}"
+  for: 
+    seconds: "{{ input_delay_before_off }}"
+- platform: numeric_state
+  id: trig_idle
+  entity_id: !input input_power_entity
+  for:
+    hours: 0
+    minutes: 0
+    seconds: !input input_power_running_duration
+  above: !input input_power_standby_threshold
+  below: !input input_power_running_threshold
+- platform: numeric_state
+  id: trig_running
+  entity_id: !input input_power_entity
+  for:
+    hours: 0
+    minutes: 0
+    seconds: !input input_power_running_duration
+  above: !input input_power_running_threshold
+- platform: numeric_state
+  id: trig_standby
+  entity_id: !input input_power_entity
+  for:
+    hours: 0
+    minutes: 0
+    seconds: !input input_power_standby_duration
+  below: !input input_power_standby_threshold
+- platform: event
+  event_type: automation_reloaded
+- platform: event
+  id: trig_ha_started
+  event_type: component_loaded
+  event_data:
+    component: automation
+variables:
+  input_switch_state: !input input_switch_state
+  input_name_status: !input input_name_status
+  input_power_standby_threshold: !input input_power_standby_threshold
+  input_switch_force_enabled: !input input_switch_force_enabled
+  input_delay_before_off: !input input_delay_before_off
+  var_status_attributes: "{{ 'on' if input_power_standby_threshold == 0 else 'starting' }}"
+  attr_shutdown: 'shutdown'
+  attr_shutdown_state_waiting: 'waiting for standby'
+action:
+- choose:
+  - conditions:
+      - condition: trigger
+        id:
+          - trig_on
+          - trig_refresh
+          - trig_standby
+          - trig_running
+          - trig_idle
+    sequence:
+      - action: python_script.hass_entities
+        metadata: {}
+        data:
+          action: set_attributes
+          entity_id: !input input_switch_state
+          attributes:
+            - icon: !input input_icon_on
+      - choose:
+          - conditions:
+              - condition: trigger
+                id:
+                  - trig_on
+            sequence:
+              - action: python_script.hass_entities
+                metadata: {}
+                data:
+                  action: set_attributes
+                  entity_id: !input input_switch_state
+                  attributes:
+                    - '{{ input_name_status }}': '{{ var_status_attributes }}'
+              - action: python_script.hass_entities
+                metadata: {}
+                data:
+                  action: delete_attribute
+                  entity_id: !input input_switch_state
+                  attribute: shutdown
+          - conditions:
+              - condition: trigger
+                id:
+                  - trig_standby
+            sequence:
+              - action: python_script.hass_entities
+                metadata: {}
+                data:
+                  action: set_attributes
+                  entity_id: !input input_switch_state
+                  attributes:
+                    - '{{ input_name_status }}': 'standby'
+              - if:
+                  - condition: template
+                    value_template: "{{ state_attr(input_switch_state, attr_shutdown) == attr_shutdown_state_waiting }}"
+                then:
+                  - action: python_script.hass_entities
+                    metadata: {}
+                    data:
+                      action: set_attributes
+                      entity_id: !input input_switch_state
+                      attributes:
+                      - '{{ attr_shutdown }}': "{{ now() + timedelta(seconds=input_delay_before_off) }}"
+              # - if:
+              #     - condition: template
+              #       value_template: "{{ state_attr(input_switch_state, input_name_status) == 'shutdown' }}"
+              #   then:
+              #     - action: switch.turn_off
+              #       metadata: {}
+              #       data: {}
+              #       target:
+              #         entity_id: !input input_switch_action
+              #  else:
+          - conditions:
+              - condition: trigger
+                id:
+                  - trig_idle
+            sequence:
+              - action: python_script.hass_entities
+                metadata: {}
+                data:
+                  action: set_attributes
+                  entity_id: !input input_switch_state
+                  attributes:
+                    - '{{ input_name_status }}': 'idle'
+                    - icon: !input input_icon_on
+          - conditions:
+              - condition: trigger
+                id:
+                  - trig_running
+            sequence:
+              - action: python_script.hass_entities
+                metadata: {}
+                data:
+                  action: set_attributes
+                  entity_id: !input input_switch_state
+                  attributes:
+                    - '{{ input_name_status }}': 'running'
+                    - icon: !input input_icon_running
+  - conditions:
+      - condition: trigger
+        id:
+          - trig_off
+    sequence:
+      - action: python_script.hass_entities
+        metadata: {}
+        data:
+          action: set_attributes
+          entity_id: !input input_switch_state
+          attributes:
+            - icon: !input input_icon_off
+            - '{{ input_name_status }}': "off"
+  - conditions:
+      - condition: trigger
+        id:
+          - trig_unavailable
+    sequence:
+      - action: python_script.hass_entities
+        metadata: {}
+        data:
+          action: set_attributes
+          entity_id: !input input_switch_state
+          attributes:
+            - icon: !input input_icon_unavailable
+            - '{{ input_name_status }}': unavailable
+  - conditions:
+      - condition: trigger
+        id:
+          - trig_event_targeted
+    sequence:
+      choose:
+        - conditions:
+            - condition: template
+              value_template: "{{ trigger.event.data.action == 'off' }}"
+          sequence:
+            - choose:
+              - conditions:
+                  - condition: template
+                    value_template: "{{ states(input_switch_force_enabled) == 'on' }}"
+                sequence:
+                  - action: switch.turn_off
+                    metadata: {}
+                    data: {}
+                    target:
+                      entity_id: !input input_switch_force_enabled 
+              - conditions:
+                  - condition: template
+                    value_template: !input input_bool_protect_shutdown
+                sequence:
+                  - if:
+                      - condition: template
+                        value_template: "{{ state_attr(input_switch_state, input_name_status) == 'standby' }}"
+                    then:
+                      - action: switch.turn_off
+                        metadata: {}
+                        data: {}
+                        target:
+                          entity_id: !input input_switch_action
+                    else:
+                      - action: python_script.hass_entities
+                        metadata: {}
+                        data:
+                          action: set_attributes
+                          entity_id: !input input_switch_state
+                          attributes:
+                            - '{{ input_name_status }}': shutdown
+                            - '{{ attr_shutdown }}': "{{ attr_shutdown_state_waiting }}"
+                      - sequence: !input input_action_before_shutdown
+              default:
+                - action: switch.turn_off
+                  metadata: {}
+                  data: {}
+                  target:
+                    entity_id: !input input_switch_action              
+      default:
+        - action: switch.turn_on
+          metadata: {}
+          data: {}
+          target:
+            entity_id: !input input_switch_action
+  - conditions:
+      - condition: trigger
+        id: trig_shutdown
+    sequence:
+      - action: switch.turn_off
+        metadata: {}
+        data: {}
+        target:
+          entity_id: !input input_switch_action
+  default:
+    - if:
+        - condition: trigger
+          id: trig_ha_started
+      then:
+        - delay:
+            hours: 0
+            minutes: 0
+            seconds: 15
+            milliseconds: 0
+    - choose:
+        - conditions:
+            - condition: state
+              entity_id: !input input_switch_state
+              state: "on"
+          sequence:
+            - action: python_script.hass_entities
+              metadata: {}
+              data:
+                action: set_attributes
+                entity_id: !input input_switch_state
+                attributes:
+                  - icon: !input input_icon_on
+      default:
+        - action: python_script.hass_entities
+          metadata: {}
+          data:
+            action: set_attributes
+            entity_id: !input input_switch_state
+            attributes:
+              - icon: !input input_icon_off
+mode: queued
+max: 10

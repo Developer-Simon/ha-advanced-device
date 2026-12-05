@@ -1,0 +1,57 @@
+name: Device profile
+description: Share measured power values for a device so a profile can be added.
+labels: ["profile"]
+body:
+  - type: input
+    id: profile_name
+    attributes:
+      label: Profile name
+      description: A short name for the profile, e.g. "Washing machine (Brand X, model Y)".
+    validations:
+      required: true
+  - type: input
+    id: device_type
+    attributes:
+      label: Device type and model
+    validations:
+      required: true
+  - type: input
+    id: standby_w
+    attributes:
+      label: Standby power (W)
+    validations:
+      required: true
+  - type: input
+    id: idle_w
+    attributes:
+      label: Idle power (W)
+    validations:
+      required: true
+  - type: input
+    id: running_w
+    attributes:
+      label: Running power (W)
+    validations:
+      required: true
+  - type: input
+    id: cycle_duration
+    attributes:
+      label: Typical cycle duration
+      placeholder: "e.g. 90 min"
+    validations:
+      required: true
+  - type: dropdown
+    id: measurement_source
+    attributes:
+      label: Measurement source
+      options:
+        - Smart plug power sensor
+        - Smart meter / energy monitor
+        - Other (describe below)
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Anything else that helps, such as the power curve or unusual phases.

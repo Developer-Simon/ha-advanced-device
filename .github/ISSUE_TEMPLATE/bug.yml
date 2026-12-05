@@ -1,0 +1,56 @@
+name: Bug report
+description: Something in the Advanced Device integration is not working as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Thanks for taking the time to file a report. This integration tracks
+        device cycles and states for monitoring and diagnostics. Please do not
+        report safety concerns here; use proper protection for your devices.
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version
+      placeholder: "2026.6.0"
+    validations:
+      required: true
+  - type: input
+    id: integration_version
+    attributes:
+      label: Advanced Device version
+      description: HACS → Advanced Device → the installed version.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: device_profile
+    attributes:
+      label: Device profile
+      description: The profile you selected, or "custom".
+    validations:
+      required: true
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what did you get instead?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log output
+      description: Settings → System → Logs, filtered to `advanced_device`. Scrub entity names if needed.
+      render: text
+  - type: textarea
+    id: config
+    attributes:
+      label: Configuration
+      description: The switch and power sensor you pointed the integration at, and the thresholds you configured.
