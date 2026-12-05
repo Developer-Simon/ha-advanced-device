@@ -79,7 +79,6 @@ If the linked WashData device is removed or not loaded, the coupling is inactive
 ## Documentation
 
 - [Reference: configuration, entities, events, actions and triggers](docs/integration.md)
-- [Migrating from the blueprint](docs/migration-from-blueprint.md)
 
 ## Built with AI
 
