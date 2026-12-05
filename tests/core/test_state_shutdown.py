@@ -63,3 +63,21 @@ def test_set_protection_rejects_standby_zero(make):
     m = make(power=PowerConfig(0, 60, 30, 10, 20, 0))
     with pytest.raises(ValueError, match="protection_needs_standby"):
         m.set_protection(True)
+
+
+def test_turn_on_after_off_sent_clears_expect_off(m_standby):
+    assert m_standby.turn_off(100) == []
+    assert m_standby.on_tick(130) == [SwitchPlug(False)]
+    assert m_standby.turn_on(140) == [SwitchPlug(True)]
+    assert m_standby.turn_off(150) == []
+    assert m_standby.shutdown_at == 180
+    m_standby.on_power(155, 50)
+    m_standby.on_tick(175)
+    assert m_standby.shutdown_at is None
+    assert SwitchPlug(False) not in m_standby.on_tick(180)
+
+
+def test_turn_on_while_off_in_flight_switches_back_on(m_standby):
+    m_standby.turn_off(100)
+    m_standby.on_tick(130)
+    assert m_standby.turn_on(131) == [SwitchPlug(True)]

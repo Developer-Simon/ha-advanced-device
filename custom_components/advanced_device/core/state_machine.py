@@ -80,7 +80,9 @@ class DeviceMachine:
         if self._shutting_down:
             self._clear_shutdown()
             self._status = self._confirmed_status()
-        if self._plug is not PlugState.ON:
+        off_in_flight = self._expect_off
+        self._expect_off = False
+        if self._plug is not PlugState.ON or off_in_flight:
             return [SwitchPlug(True)]
         return []
 
@@ -249,6 +251,7 @@ class DeviceMachine:
 
     def _abort_shutdown(self) -> list[Action]:
         self._clear_shutdown()
+        self._expect_off = False
         self._status = self._confirmed_status()
         return [FireEvent("shutdown_aborted", {})]
 
