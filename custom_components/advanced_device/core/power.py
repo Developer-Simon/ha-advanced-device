@@ -48,7 +48,7 @@ class PowerSmoother:
 
 
 def band_for(watts: float, cfg: PowerConfig) -> Band:
-    if watts < cfg.standby_w:
+    if cfg.standby_w > 0 and watts < cfg.standby_w:
         return Band.STANDBY
     if watts >= cfg.running_w:
         return Band.RUNNING

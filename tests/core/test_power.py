@@ -32,6 +32,10 @@ def test_band_for_standby_zero_never_standby():
     assert band_for(0, replace(CFG, standby_w=0)) is Band.IDLE
 
 
+def test_band_for_standby_zero_negative_watts_not_standby():
+    assert band_for(-1.0, replace(CFG, standby_w=0)) is Band.IDLE
+
+
 def test_classifier_confirms_after_own_duration():
     c = BandClassifier(CFG)
     assert c.update(0, 50) is None and c.pending_until == 20
