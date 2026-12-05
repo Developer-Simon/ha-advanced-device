@@ -1,7 +1,8 @@
 """Device state machine. Must not import Home Assistant.
 
-Task 5 implements status from plug and power only. Shutdown, lock, cycle and
-maintenance logic are stubbed and arrive in later tasks.
+Task 5 implements status from plug and power only. Task 6 adds the shutdown
+protection flow for turning off. Lock, cycle and maintenance logic are stubbed
+and arrive in later tasks.
 """
 
 from __future__ import annotations
@@ -9,8 +10,10 @@ from __future__ import annotations
 from .model import (
     Action,
     Band,
+    FireEvent,
     MachineConfig,
     PlugState,
+    RunPreAction,
     Status,
     SwitchPlug,
 )
@@ -30,6 +33,11 @@ class DeviceMachine:
         self._status = Status.OFF
         self._smoother = PowerSmoother(config.power.smoothing_s)
         self._classifier = BandClassifier(config.power)
+        self._protection = config.protection
+        self._shutting_down = False
+        self._shutdown_at: float | None = None
+        self._wait_deadline: float | None = None
+        self._expect_off = False
 
     # ----- inputs -------------------------------------------------------------
 
@@ -44,10 +52,14 @@ class DeviceMachine:
                 self._status = Status.STARTING
             return []
         self._reset_sensing()
+        self._clear_shutdown()
+        self._expect_off = False
         self._status = Status.OFF if state is PlugState.OFF else Status.UNAVAILABLE
         return []
 
     def on_power(self, ts: float, watts: float | None) -> list[Action]:
+        if watts is None and self._shutting_down:
+            self._shutdown_at = None
         if watts is None or not self._sensing():
             return []
         smoothed = self._smoother.add(ts, watts)
@@ -55,17 +67,27 @@ class DeviceMachine:
         return self._on_confirmed(ts, band)
 
     def on_tick(self, ts: float) -> list[Action]:
+        if self._shutting_down:
+            if self._shutdown_at is not None and ts >= self._shutdown_at:
+                return self._send_off()
+            if self._wait_deadline is not None and ts >= self._wait_deadline:
+                return self._abort_shutdown()
         if not self._sensing():
             return []
         return self._on_confirmed(ts, self._classifier.tick(ts))
 
     def turn_on(self, ts: float) -> list[Action]:
+        if self._shutting_down:
+            self._clear_shutdown()
+            self._status = self._confirmed_status()
         if self._plug is not PlugState.ON:
             return [SwitchPlug(True)]
         return []
 
     def turn_off(self, ts: float) -> list[Action]:
-        raise NotImplementedError
+        if self._plug is PlugState.OFF:
+            return []
+        return self._request_off(ts, "user")
 
     def force_off(self, ts: float) -> list[Action]:
         raise NotImplementedError
@@ -77,7 +99,9 @@ class DeviceMachine:
         raise NotImplementedError
 
     def set_protection(self, enabled: bool) -> None:
-        raise NotImplementedError
+        if enabled and (not self._cfg.has_power or self._cfg.power.standby_w == 0):
+            raise ValueError("protection_needs_standby")
+        self._protection = enabled
 
     def set_price(self, price: float | None) -> None:
         raise NotImplementedError
@@ -98,7 +122,12 @@ class DeviceMachine:
         raise NotImplementedError
 
     def next_wakeup(self) -> float | None:
-        return self._classifier.pending_until
+        times = [
+            t
+            for t in (self._classifier.pending_until, self._shutdown_at, self._wait_deadline)
+            if t is not None
+        ]
+        return min(times) if times else None
 
     # ----- read-only properties ----------------------------------------------
 
@@ -108,11 +137,11 @@ class DeviceMachine:
 
     @property
     def protection(self) -> bool:
-        raise NotImplementedError
+        return self._protection
 
     @property
     def shutdown_at(self) -> float | None:
-        raise NotImplementedError
+        return self._shutdown_at
 
     @property
     def lock_active(self) -> bool:
@@ -177,5 +206,61 @@ class DeviceMachine:
         return self._set_band(ts, band)
 
     def _set_band(self, ts: float, band: Band) -> list[Action]:
+        if self._shutting_down:
+            if self._expect_off:
+                return []
+            if band is Band.STANDBY:
+                if self._cfg.delay_s <= 0:
+                    return self._send_off()
+                self._shutdown_at = ts + self._cfg.delay_s
+            else:
+                self._shutdown_at = None
+            return []
         self._status = _BAND_STATUS[band]
         return []
+
+    def _request_off(self, ts: float, source: str) -> list[Action]:
+        if self._shutting_down:
+            return []
+        if not self._protection or not self._sensing():
+            return self._send_off()
+        if self._status is Status.STANDBY:
+            if self._cfg.delay_s <= 0:
+                return self._send_off()
+            self._begin_shutdown(ts)
+            self._shutdown_at = ts + self._cfg.delay_s
+            return []
+        self._begin_shutdown(ts)
+        if self._cfg.has_pre_action:
+            return [RunPreAction()]
+        return []
+
+    def _begin_shutdown(self, ts: float) -> None:
+        self._shutting_down = True
+        self._status = Status.SHUTTING_DOWN
+        self._shutdown_at = None
+        self._wait_deadline = ts + self._cfg.max_wait_s if self._cfg.max_wait_s > 0 else None
+
+    def _send_off(self) -> list[Action]:
+        self._shutdown_at = None
+        self._wait_deadline = None
+        self._expect_off = True
+        return [SwitchPlug(False)]
+
+    def _abort_shutdown(self) -> list[Action]:
+        self._clear_shutdown()
+        self._status = self._confirmed_status()
+        return [FireEvent("shutdown_aborted", {})]
+
+    def _clear_shutdown(self) -> None:
+        self._shutting_down = False
+        self._shutdown_at = None
+        self._wait_deadline = None
+
+    def _confirmed_status(self) -> Status:
+        band = self._classifier.confirmed
+        if band is not None:
+            return _BAND_STATUS[band]
+        if not self._cfg.has_power or self._cfg.power.standby_w == 0:
+            return Status.ON
+        return Status.STARTING
