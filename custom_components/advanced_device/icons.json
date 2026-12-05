@@ -3,6 +3,9 @@
     "switch": {
       "protection": {
         "default": "mdi:shield-lock"
+      },
+      "one_time_lock": {
+        "default": "mdi:timer-lock-outline"
       }
     },
     "sensor": {
@@ -11,7 +14,55 @@
       },
       "shutdown_at": {
         "default": "mdi:timer-off-outline"
+      },
+      "last_cycle_duration": {
+        "default": "mdi:timer-outline"
+      },
+      "last_cycle_energy": {
+        "default": "mdi:lightning-bolt"
+      },
+      "last_cycle_cost": {
+        "default": "mdi:cash"
+      },
+      "last_cycle_end": {
+        "default": "mdi:calendar-clock"
+      },
+      "cycles": {
+        "default": "mdi:counter"
+      },
+      "operating_hours": {
+        "default": "mdi:clock-outline"
+      },
+      "operating_hours_since_maintenance": {
+        "default": "mdi:tools"
+      },
+      "one_time_lock_until": {
+        "default": "mdi:lock-clock"
       }
+    },
+    "binary_sensor": {
+      "maintenance_due": {
+        "default": "mdi:wrench-alert"
+      }
+    },
+    "button": {
+      "reset_maintenance": {
+        "default": "mdi:wrench-check"
+      },
+      "force_off": {
+        "default": "mdi:power-plug-off"
+      }
+    }
+  },
+  "services": {
+    "force_off": {
+      "service": "mdi:power-plug-off"
+    },
+    "lock_shutdown": {
+      "service": "mdi:timer-lock-outline"
+    },
+    "unlock_shutdown": {
+      "service": "mdi:lock-open-variant-outline"
     }
   }
 }

@@ -3,9 +3,12 @@
 from collections.abc import Mapping
 
 from .const import (
+    CONF_AUTO_OFF_MIN,
     CONF_DELAY_S,
     CONF_IDLE_S,
     CONF_LOCK_DEFAULT_MIN,
+    CONF_MAINTENANCE_H,
+    CONF_MAX_CYCLE_MIN,
     CONF_MAX_WAIT_S,
     CONF_POWER_ENTITY,
     CONF_PRE_ACTION,
@@ -44,6 +47,10 @@ def build_machine_config(data: Mapping, options: Mapping) -> MachineConfig:
 
     protection = bool(options.get(CONF_PROTECTION, profile.protection)) and has_power
 
+    # Auto-off and max cycle need a power sensor; without one they stay off.
+    auto_off_min = float(options.get(CONF_AUTO_OFF_MIN, 0))
+    max_cycle_min = float(options.get(CONF_MAX_CYCLE_MIN, 0))
+
     return MachineConfig(
         has_power=has_power,
         power=power,
@@ -55,4 +62,7 @@ def build_machine_config(data: Mapping, options: Mapping) -> MachineConfig:
         * 60,
         has_pre_action=bool(options.get(CONF_PRE_ACTION)),
         min_cycle_s=profile.min_cycle_s,
+        auto_off_s=auto_off_min * 60 if has_power else 0,
+        max_cycle_s=max_cycle_min * 60 if has_power else 0,
+        maintenance_interval_h=float(options.get(CONF_MAINTENANCE_H, 0)),
     )

@@ -123,3 +123,15 @@ async def test_restart_during_shutting_down_keeps_on(hass, entry_protected, free
 
     assert entry_protected.runtime_data.machine.status != Status.SHUTTING_DOWN
     assert SWITCH not in _turn_off_targets(service_calls)
+
+
+async def test_custom_icon_overrides_profile(hass, entry):
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, "icons": {"off": "mdi:rocket"}}
+    )
+    hass.states.async_set(SWITCH, "off")
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    main = _eid(hass, entry, "switch", "main")
+    assert hass.states.get(main).attributes["icon"] == "mdi:rocket"

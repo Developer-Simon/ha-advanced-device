@@ -51,6 +51,29 @@
           "lock_default_min": "Default duration of a one-time lock. 0 means it only ends when the device consumes power again."
         }
       },
+      "extras": {
+        "title": "Extras",
+        "description": "Optional functions. Auto-off and cycle limit need a power sensor.",
+        "data": {
+          "price_entity": "Electricity price sensor (optional)",
+          "auto_off_min": "Auto-off after standby (min, 0 = off)",
+          "max_cycle_min": "Maximum cycle duration (min, 0 = off)",
+          "maintenance_h": "Maintenance interval (operating hours, 0 = off)",
+          "icon_off": "Icon: off",
+          "icon_starting": "Icon: starting",
+          "icon_on": "Icon: on",
+          "icon_standby": "Icon: standby",
+          "icon_idle": "Icon: idle",
+          "icon_running": "Icon: running",
+          "icon_shutting_down": "Icon: shutting down",
+          "icon_unavailable": "Icon: unavailable"
+        },
+        "data_description": {
+          "price_entity": "Electricity price for cost calculation: a sensor or an input number.",
+          "auto_off_min": "Switches the device off after this long in uninterrupted standby.",
+          "maintenance_h": "Operating hours until maintenance is due. 0 disables the reminder."
+        }
+      },
       "reconfigure": {
         "title": "Reconfigure device",
         "description": "Change the plug switch or the power sensor. The device is reloaded afterwards.",
@@ -119,6 +142,24 @@
           "reenable": "Switch back on after external off",
           "lock_default_min": "Default expiry of one-time lock (min, 0 = only by consumption)"
         }
+      },
+      "extras": {
+        "title": "Extras",
+        "description": "Optional functions. Auto-off and cycle limit need a power sensor.",
+        "data": {
+          "price_entity": "Electricity price sensor (optional)",
+          "auto_off_min": "Auto-off after standby (min, 0 = off)",
+          "max_cycle_min": "Maximum cycle duration (min, 0 = off)",
+          "maintenance_h": "Maintenance interval (operating hours, 0 = off)",
+          "icon_off": "Icon: off",
+          "icon_starting": "Icon: starting",
+          "icon_on": "Icon: on",
+          "icon_standby": "Icon: standby",
+          "icon_idle": "Icon: idle",
+          "icon_running": "Icon: running",
+          "icon_shutting_down": "Icon: shutting down",
+          "icon_unavailable": "Icon: unavailable"
+        }
       }
     },
     "error": {
@@ -130,6 +171,9 @@
     "switch": {
       "protection": {
         "name": "Shutdown lock"
+      },
+      "one_time_lock": {
+        "name": "One-time lock"
       }
     },
     "sensor": {
@@ -148,12 +192,105 @@
       },
       "shutdown_at": {
         "name": "Shutdown at"
+      },
+      "last_cycle_duration": {
+        "name": "Last cycle duration"
+      },
+      "last_cycle_energy": {
+        "name": "Last cycle energy"
+      },
+      "last_cycle_cost": {
+        "name": "Last cycle cost"
+      },
+      "last_cycle_end": {
+        "name": "Last cycle end"
+      },
+      "cycles": {
+        "name": "Cycles"
+      },
+      "operating_hours": {
+        "name": "Operating hours"
+      },
+      "operating_hours_since_maintenance": {
+        "name": "Operating hours since maintenance"
+      },
+      "one_time_lock_until": {
+        "name": "One-time lock until"
+      }
+    },
+    "binary_sensor": {
+      "running": {
+        "name": "Running"
+      },
+      "problem": {
+        "name": "Problem"
+      },
+      "maintenance_due": {
+        "name": "Maintenance due"
+      }
+    },
+    "button": {
+      "reset_maintenance": {
+        "name": "Reset maintenance"
+      },
+      "force_off": {
+        "name": "Force off"
       }
     }
   },
   "exceptions": {
     "protection_needs_standby": {
       "message": "The shutdown lock needs a standby threshold above 0 W."
+    },
+    "unknown_device": {
+      "message": "Unknown Advanced Device: {device_id}"
+    }
+  },
+  "services": {
+    "force_off": {
+      "name": "Force off",
+      "description": "Switches the plug off now, ignoring a one-time lock.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "Advanced Device entries to switch off."
+        }
+      }
+    },
+    "lock_shutdown": {
+      "name": "Lock shutdown",
+      "description": "Blocks the next switch-off once, for a set time.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "Advanced Device entries to lock."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "How long the lock lasts. Empty uses the default from the options."
+        }
+      }
+    },
+    "unlock_shutdown": {
+      "name": "Unlock shutdown",
+      "description": "Removes the one-time lock.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "Advanced Device entries to unlock."
+        }
+      }
+    }
+  },
+  "device_automation": {
+    "trigger_type": {
+      "cycle_started": "Cycle started",
+      "cycle_finished": "Cycle finished",
+      "shutdown_blocked": "Shutdown blocked",
+      "status_changed": "Status changed"
+    },
+    "extra_fields": {
+      "to": "To status"
     }
   }
 }

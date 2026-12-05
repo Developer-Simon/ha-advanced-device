@@ -97,6 +97,8 @@ class DeviceMachine:
         self._last_smoothed: float | None = None
         self._power_missing = False
         self._cycle_too_long = False
+        self._last_raw: float | None = None
+        self._settle_until: float | None = None
 
     # ----- inputs -------------------------------------------------------------
 
@@ -110,6 +112,8 @@ class DeviceMachine:
         self._sync_counting(ts)
         if state is not PlugState.ON:
             self._power_missing = False
+            self._last_raw = None
+            self._settle_until = None
         if state is PlugState.ON:
             if self._reenabling:
                 self._reenabling = False
@@ -141,12 +145,19 @@ class DeviceMachine:
         self._counter.flush(ts)
         self._check_cycle_too_long(ts)
         self._power_missing = watts is None
+        self._last_raw = watts
+        self._settle_until = None
         if watts is None:
             self._feed_gap(ts)
         if watts is None and self._shutting_down:
             self._shutdown_at = None
         if watts is None or not self._sensing():
             return []
+        if self._cfg.power.smoothing_s > 0:
+            self._settle_until = ts + self._cfg.power.smoothing_s
+        return self._evaluate_power(ts, watts)
+
+    def _evaluate_power(self, ts: float, watts: float) -> list[Action]:
         smoothed = self._smoother.add(ts, watts)
         self._last_smoothed = smoothed
         band = self._classifier.update(ts, smoothed)
@@ -166,7 +177,8 @@ class DeviceMachine:
                 return self._abort_shutdown(ts)
         if not self._sensing():
             return []
-        actions = self._on_confirmed(ts, self._classifier.tick(ts))
+        actions = self._reevaluate_smoothed(ts)
+        actions = actions + self._on_confirmed(ts, self._classifier.tick(ts))
         due = self._auto_off_due_at()
         if due is not None and ts >= due:
             actions = actions + self._fire_auto_off(ts)
@@ -285,10 +297,19 @@ class DeviceMachine:
             _as_float(data.get("operating_s_since_maintenance"), 0.0) or 0.0
         )
 
+    def _reevaluate_smoothed(self, ts: float) -> list[Action]:
+        """Let the smoothed power settle towards the last raw reading without new samples."""
+        if self._last_raw is None or self._settle_until is None:
+            return []
+        if ts >= self._settle_until:
+            self._settle_until = None
+        return self._evaluate_power(ts, self._last_raw)
+
     def next_wakeup(self) -> float | None:
         times = [
             t
             for t in (
+                self._settle_until,
                 self._classifier.pending_until,
                 self._shutdown_at,
                 self._wait_deadline,

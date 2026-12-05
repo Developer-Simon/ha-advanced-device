@@ -10,9 +10,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import CONF_POWER_ENTITY, CONF_PROFILE, CONF_SWITCH_ENTITY, DOMAIN
+from .const import CONF_ICONS, CONF_PROFILE, CONF_SWITCH_ENTITY, DOMAIN
 from .core.profiles import get_profile
-from .entity import AdvancedDeviceEntity
+from .entity import AdvancedDeviceEntity, expected_keys
 from .runtime import AdvancedDeviceConfigEntry
 
 
@@ -22,8 +22,12 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Add the main switch, and the shutdown lock when a power sensor exists."""
-    entities: list[SwitchEntity] = [AdvancedDeviceMainSwitch(entry)]
-    if entry.data.get(CONF_POWER_ENTITY):
+    keys = expected_keys(entry)
+    entities: list[SwitchEntity] = [
+        AdvancedDeviceMainSwitch(entry),
+        AdvancedDeviceOneTimeLockSwitch(entry),
+    ]
+    if "protection" in keys:
         entities.append(AdvancedDeviceProtectionSwitch(entry))
     async_add_entities(entities)
 
@@ -44,14 +48,35 @@ class AdvancedDeviceMainSwitch(AdvancedDeviceEntity, SwitchEntity):
 
     @property
     def icon(self) -> str | None:
+        status = self._runtime.machine.status
+        custom = self._entry.options.get(CONF_ICONS, {}).get(str(status))
+        if custom:
+            return custom
         profile = get_profile(self._entry.options.get(CONF_PROFILE, "generic"))
-        return profile.icons.get(self._runtime.machine.status, "mdi:power-plug")
+        return profile.icons.get(status, "mdi:power-plug")
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         await self._runtime.async_turn_on()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._runtime.async_turn_off()
+
+
+class AdvancedDeviceOneTimeLockSwitch(AdvancedDeviceEntity, SwitchEntity):
+    """Blocks the next switch-off command once; expires after the default or a set time."""
+
+    def __init__(self, entry: AdvancedDeviceConfigEntry) -> None:
+        super().__init__(entry, "one_time_lock")
+
+    @property
+    def is_on(self) -> bool:
+        return self._runtime.machine.lock_active
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._runtime.async_lock_once(None)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._runtime.async_unlock_once()
 
 
 class AdvancedDeviceProtectionSwitch(AdvancedDeviceEntity, SwitchEntity):

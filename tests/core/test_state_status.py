@@ -69,3 +69,19 @@ def test_plug_off_resets_classifier(make):
     m.on_plug(10, PlugState.OFF)
     m.on_plug(11, PlugState.ON)
     assert m.status is Status.STARTING
+
+
+def test_smoothing_settles_without_new_samples(make):
+    m = make(power=PowerConfig(2, 60, 30, 10, 20, 60))
+    m.on_plug(0, PlugState.ON)
+    m.on_power(0, 1000)
+    m.on_tick(100)
+    assert m.status is Status.RUNNING
+    m.on_power(200, 1)
+
+    now = m.next_wakeup()
+    while now is not None and now <= 400 and m.status is not Status.STANDBY:
+        m.on_tick(now)
+        now = m.next_wakeup()
+
+    assert m.status is Status.STANDBY

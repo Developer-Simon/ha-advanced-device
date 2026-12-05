@@ -51,6 +51,29 @@
           "lock_default_min": "Standarddauer einer Einmal-Sperre. 0 bedeutet, sie endet erst, wenn das Gerät wieder Strom verbraucht."
         }
       },
+      "extras": {
+        "title": "Extras",
+        "description": "Optionale Funktionen. Auto-Off und Zyklusgrenze erfordern einen Leistungssensor.",
+        "data": {
+          "price_entity": "Strompreis-Sensor (optional)",
+          "auto_off_min": "Auto-Off nach Standby (min, 0 = aus)",
+          "max_cycle_min": "Max. Zyklusdauer (min, 0 = aus)",
+          "maintenance_h": "Wartungsintervall (Betriebsstunden, 0 = aus)",
+          "icon_off": "Icon: Aus",
+          "icon_starting": "Icon: Startet",
+          "icon_on": "Icon: Ein",
+          "icon_standby": "Icon: Standby",
+          "icon_idle": "Icon: Leerlauf",
+          "icon_running": "Icon: Läuft",
+          "icon_shutting_down": "Icon: Schaltet ab",
+          "icon_unavailable": "Icon: Nicht verfügbar"
+        },
+        "data_description": {
+          "price_entity": "Strompreis für die Kostenberechnung: ein Sensor oder eine Input-Number.",
+          "auto_off_min": "Schaltet das Gerät nach dieser Zeit ununterbrochenem Standby aus.",
+          "maintenance_h": "Betriebsstunden bis zur Wartung. 0 deaktiviert die Erinnerung."
+        }
+      },
       "reconfigure": {
         "title": "Gerät neu konfigurieren",
         "description": "Steckdosen-Switch oder Leistungssensor ändern. Das Gerät wird danach neu geladen.",
@@ -119,6 +142,24 @@
           "reenable": "Bei externem Abschalten wieder einschalten",
           "lock_default_min": "Standard-Ablaufzeit der Einmal-Sperre (min, 0 = nur durch Verbrauch)"
         }
+      },
+      "extras": {
+        "title": "Extras",
+        "description": "Optionale Funktionen. Auto-Off und Zyklusgrenze erfordern einen Leistungssensor.",
+        "data": {
+          "price_entity": "Strompreis-Sensor (optional)",
+          "auto_off_min": "Auto-Off nach Standby (min, 0 = aus)",
+          "max_cycle_min": "Max. Zyklusdauer (min, 0 = aus)",
+          "maintenance_h": "Wartungsintervall (Betriebsstunden, 0 = aus)",
+          "icon_off": "Icon: Aus",
+          "icon_starting": "Icon: Startet",
+          "icon_on": "Icon: Ein",
+          "icon_standby": "Icon: Standby",
+          "icon_idle": "Icon: Leerlauf",
+          "icon_running": "Icon: Läuft",
+          "icon_shutting_down": "Icon: Schaltet ab",
+          "icon_unavailable": "Icon: Nicht verfügbar"
+        }
       }
     },
     "error": {
@@ -130,6 +171,9 @@
     "switch": {
       "protection": {
         "name": "Abschaltsperre"
+      },
+      "one_time_lock": {
+        "name": "Einmal-Sperre"
       }
     },
     "sensor": {
@@ -148,12 +192,105 @@
       },
       "shutdown_at": {
         "name": "Abschaltung um"
+      },
+      "last_cycle_duration": {
+        "name": "Letzte Zyklusdauer"
+      },
+      "last_cycle_energy": {
+        "name": "Letzte Zyklusenergie"
+      },
+      "last_cycle_cost": {
+        "name": "Letzte Zykluskosten"
+      },
+      "last_cycle_end": {
+        "name": "Letztes Zyklusende"
+      },
+      "cycles": {
+        "name": "Zyklen"
+      },
+      "operating_hours": {
+        "name": "Betriebsstunden gesamt"
+      },
+      "operating_hours_since_maintenance": {
+        "name": "Betriebsstunden seit Wartung"
+      },
+      "one_time_lock_until": {
+        "name": "Einmal-Sperre bis"
+      }
+    },
+    "binary_sensor": {
+      "running": {
+        "name": "Läuft"
+      },
+      "problem": {
+        "name": "Problem"
+      },
+      "maintenance_due": {
+        "name": "Wartung fällig"
+      }
+    },
+    "button": {
+      "reset_maintenance": {
+        "name": "Wartung zurücksetzen"
+      },
+      "force_off": {
+        "name": "Sofort ausschalten"
       }
     }
   },
   "exceptions": {
     "protection_needs_standby": {
       "message": "Die Abschaltsperre braucht eine Standby-Schwelle über 0 W."
+    },
+    "unknown_device": {
+      "message": "Unbekanntes Advanced-Device-Gerät: {device_id}"
+    }
+  },
+  "services": {
+    "force_off": {
+      "name": "Sofort ausschalten",
+      "description": "Schaltet die Steckdose jetzt aus und ignoriert dabei eine Einmal-Sperre.",
+      "fields": {
+        "device_id": {
+          "name": "Gerät",
+          "description": "Advanced-Device-Geräte, die ausgeschaltet werden."
+        }
+      }
+    },
+    "lock_shutdown": {
+      "name": "Ausschalten sperren",
+      "description": "Sperrt den nächsten Aus-Befehl einmalig für eine festgelegte Zeit.",
+      "fields": {
+        "device_id": {
+          "name": "Gerät",
+          "description": "Advanced-Device-Geräte, die gesperrt werden."
+        },
+        "duration": {
+          "name": "Dauer",
+          "description": "Wie lange die Sperre gilt. Leer übernimmt den Standard aus den Optionen."
+        }
+      }
+    },
+    "unlock_shutdown": {
+      "name": "Ausschalten entsperren",
+      "description": "Hebt die Einmal-Sperre auf.",
+      "fields": {
+        "device_id": {
+          "name": "Gerät",
+          "description": "Advanced-Device-Geräte, deren Sperre aufgehoben wird."
+        }
+      }
+    }
+  },
+  "device_automation": {
+    "trigger_type": {
+      "cycle_started": "Zyklus gestartet",
+      "cycle_finished": "Zyklus beendet",
+      "shutdown_blocked": "Ausschalten blockiert",
+      "status_changed": "Status geändert"
+    },
+    "extra_fields": {
+      "to": "Neuer Status"
     }
   }
 }
