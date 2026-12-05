@@ -79,3 +79,50 @@ def test_auto_off_respects_lock(m_standby_autooff):
     acts = m_standby_autooff.on_tick(400)
     assert SwitchPlug(False) not in acts
     assert m_standby_autooff.on_tick(800) == []
+
+
+def test_expired_lock_does_not_block_off(m_running):
+    m_running.lock_once(20, 60)
+    m_running.set_protection(False)
+    assert m_running.turn_off(100) == [SwitchPlug(False)]
+    assert not m_running.lock_active
+
+
+def test_lock_consumed_by_turn_off_during_shutdown(m_running):
+    m_running.turn_off(21)
+    m_running.lock_once(22)
+    assert m_running.turn_off(23) == [FireEvent("shutdown_blocked", {"reason": "one_time_lock"})]
+    assert not m_running.lock_active
+    assert m_running.status is Status.SHUTTING_DOWN
+
+
+def test_external_off_counter_resets_after_give_up(m_running_reenable):
+    for t in (30, 31, 32):
+        m_running_reenable.on_plug(t, PlugState.OFF)
+        m_running_reenable.on_plug(t, PlugState.ON)
+    assert m_running_reenable.on_plug(33, PlugState.OFF) == []
+    m_running_reenable.on_plug(40, PlugState.ON)
+    m_running_reenable.on_power(40, 50)
+    m_running_reenable.on_tick(60)
+    assert m_running_reenable.status is Status.RUNNING
+    assert SwitchPlug(True) in m_running_reenable.on_plug(70, PlugState.OFF)
+
+
+def test_turn_on_clears_pending_reenable(m_running_reenable):
+    m_running_reenable.on_plug(30, PlugState.OFF)  # re-enable pending
+    m_running_reenable.turn_on(31)
+    assert m_running_reenable.on_plug(32, PlugState.ON) == []
+    assert m_running_reenable.status is Status.STARTING
+
+
+def test_auto_off_not_rearmed_by_abort(make):
+    m = make(protection=True, delay_s=1000, max_wait_s=50, auto_off_s=300)
+    m.on_plug(0, PlugState.ON)
+    m.on_power(0, 1)
+    m.on_tick(60)
+    assert m.status is Status.STANDBY
+    assert m.on_tick(360) == []  # auto off starts a delayed shutdown
+    assert m.status is Status.SHUTTING_DOWN
+    m.on_tick(410)  # max wait reached: shutdown aborted, back to standby
+    assert m.status is Status.STANDBY
+    assert SwitchPlug(False) not in m.on_tick(800) + m.on_tick(1500)

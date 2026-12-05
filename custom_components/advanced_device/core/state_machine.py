@@ -76,6 +76,8 @@ class DeviceMachine:
         self._clear_shutdown()
         self._expect_off = False
         self._reenabling = False
+        self._reenable_count = 0
+        self._auto_off_fired = False
         self._set_status(ts, Status.OFF if state is PlugState.OFF else Status.UNAVAILABLE)
         return []
 
@@ -89,9 +91,7 @@ class DeviceMachine:
         return self._on_confirmed(ts, band)
 
     def on_tick(self, ts: float) -> list[Action]:
-        if self._lock_until is not None and ts >= self._lock_until:
-            self._lock = False
-            self._lock_until = None
+        self._expire_lock(ts)
         if self._shutting_down:
             if self._shutdown_at is not None and ts >= self._shutdown_at:
                 return self._send_off()
@@ -111,6 +111,8 @@ class DeviceMachine:
             self._set_status(ts, self._confirmed_status())
         off_in_flight = self._expect_off
         self._expect_off = False
+        self._reenabling = False
+        self._reenable_count = 0
         if self._plug is not PlugState.ON or off_in_flight:
             return [SwitchPlug(True)]
         return []
@@ -246,6 +248,11 @@ class DeviceMachine:
 
     # ----- internals ----------------------------------------------------------
 
+    def _expire_lock(self, ts: float) -> None:
+        if self._lock_until is not None and ts >= self._lock_until:
+            self._lock = False
+            self._lock_until = None
+
     def _sensing(self) -> bool:
         return self._plug is PlugState.ON and self._cfg.has_power
 
@@ -271,16 +278,19 @@ class DeviceMachine:
             else:
                 self._shutdown_at = None
             return []
+        if band is Band.STANDBY and self._status is not Status.STANDBY:
+            self._auto_off_fired = False
         self._set_status(ts, _BAND_STATUS[band])
         return []
 
     def _request_off(self, ts: float, source: str) -> list[Action]:
-        if self._shutting_down:
-            return []
+        self._expire_lock(ts)
         if self._lock:
             self._lock = False
             self._lock_until = None
             return [FireEvent("shutdown_blocked", {"reason": "one_time_lock"})]
+        if self._shutting_down:
+            return []
         if not self._protection or not self._sensing():
             return self._send_off()
         if self._status is Status.STANDBY:
@@ -328,12 +338,10 @@ class DeviceMachine:
 
     def _set_status(self, ts: float, status: Status) -> None:
         if status is Status.STANDBY:
-            if self._status is not Status.STANDBY:
+            if self._standby_since is None:
                 self._standby_since = ts
-                self._auto_off_fired = False
         else:
             self._standby_since = None
-            self._auto_off_fired = False
         self._status = status
 
     def _may_reenable(self) -> bool:
@@ -358,6 +366,5 @@ class DeviceMachine:
 
     def _fire_auto_off(self, ts: float) -> list[Action]:
         actions = self._request_off(ts, "auto_off")
-        # Set after _request_off: starting a shutdown resets the standby phase.
         self._auto_off_fired = True
         return actions
