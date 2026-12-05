@@ -1,0 +1,77 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Gerät hinzufügen",
+        "description": "Wähle die Steckdose und optional einen Leistungssensor für das Gerät.",
+        "data": {
+          "name": "Name",
+          "profile": "Geräteprofil",
+          "switch_entity": "Steckdosen-Switch",
+          "power_entity": "Leistungssensor (optional)",
+          "hide_original": "Original-Switch ausblenden"
+        },
+        "data_description": {
+          "profile": "Startwerte für Schwellen und Zeiten. Sie lassen sich im nächsten Schritt anpassen.",
+          "power_entity": "Ohne Leistungssensor wird nur an/aus erfasst. Keine Abschaltsperre, keine Zyklen.",
+          "hide_original": "Blendet die ursprüngliche Switch-Entität aus, damit nur dieses Gerät verwendet wird."
+        }
+      },
+      "power": {
+        "title": "Leistungsschwellen",
+        "description": "Schwellen für Standby, Leerlauf und Laufen. Vorbelegt aus dem Profil.",
+        "data": {
+          "standby_w": "Standby-Schwelle (W)",
+          "standby_s": "Standby-Dauer (s)",
+          "idle_s": "Leerlauf-Dauer (s)",
+          "running_w": "Running-Schwelle (W)",
+          "running_s": "Running-Dauer (s)",
+          "smoothing_s": "Glättungsfenster (s)"
+        },
+        "data_description": {
+          "standby_w": "Unterhalb dieser Leistung gilt das Gerät nach Ablauf der Dauer als Standby. Darf nicht über der Running-Schwelle liegen.",
+          "running_w": "Oberhalb dieser Leistung gilt das Gerät nach Ablauf der Dauer als laufend.",
+          "smoothing_s": "Kurze Schwankungen innerhalb dieses Fensters werden geglättet."
+        }
+      },
+      "protection": {
+        "title": "Abschaltsperre",
+        "description": "Verhindert das Ausschalten, solange das Gerät noch läuft. Erfordert eine Standby-Schwelle über 0 W.",
+        "data": {
+          "protection": "Abschaltsperre aktivieren",
+          "pre_action": "Aktion vor dem Ausschalten (optional)",
+          "delay_s": "Verzögerung Standby bis Aus (s)",
+          "max_wait_s": "Maximale Wartezeit (s, 0 = unbegrenzt)",
+          "reenable": "Bei externem Abschalten wieder einschalten",
+          "lock_default_min": "Standard-Ablaufzeit der Einmal-Sperre (min, 0 = nur durch Verbrauch)"
+        },
+        "data_description": {
+          "pre_action": "Skript, Button oder Input-Button, der vor dem Ausschalten läuft.",
+          "max_wait_s": "Wie lange ein Ausschaltbefehl höchstens auf Standby wartet. 0 wartet unbegrenzt.",
+          "lock_default_min": "Standarddauer einer Einmal-Sperre. 0 bedeutet, sie endet erst, wenn das Gerät wieder Strom verbraucht."
+        }
+      }
+    },
+    "error": {
+      "standby_above_running": "Die Standby-Schwelle darf nicht über der Running-Schwelle liegen.",
+      "protection_needs_standby": "Die Abschaltsperre braucht eine Standby-Schwelle über 0 W."
+    },
+    "abort": {
+      "already_configured": "Dieser Switch ist bereits eingerichtet."
+    }
+  },
+  "selector": {
+    "profile": {
+      "options": {
+        "generic": "Generisch",
+        "washing_machine": "Waschmaschine",
+        "dryer": "Trockner",
+        "dishwasher": "Geschirrspüler",
+        "pc": "PC",
+        "tv": "Fernseher",
+        "printer": "Drucker",
+        "coffee_machine": "Kaffeemaschine"
+      }
+    }
+  }
+}
