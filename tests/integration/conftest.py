@@ -103,6 +103,12 @@ def entry_protected(hass, plug_device):
 
 
 @pytest.fixture
+def entry_maintenance(hass, plug_device):
+    """Entry with a one-hour maintenance interval."""
+    return _add_entry(hass, options=_options(maintenance_h=1))
+
+
+@pytest.fixture
 def entry_standby_zero(hass, plug_device):
     """Entry whose standby threshold is 0 W, so the shutdown lock is not allowed."""
     return _add_entry(hass, options=_options(standby_w=0.0))

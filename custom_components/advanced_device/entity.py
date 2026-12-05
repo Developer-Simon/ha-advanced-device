@@ -6,13 +6,35 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import Entity
 
-from .const import DOMAIN
+from .const import CONF_MAINTENANCE_H, CONF_POWER_ENTITY, CONF_PRICE_ENTITY, DOMAIN
 from .runtime import AdvancedDeviceConfigEntry
 
 
 def unique_id(entry: AdvancedDeviceConfigEntry, key: str) -> str:
     """Return the unique id for entity ``key`` of ``entry``."""
     return f"{entry.entry_id}_{key}"
+
+
+def expected_keys(entry: AdvancedDeviceConfigEntry) -> set[str]:
+    """Return the keys of all entities this entry should have, given its data and options."""
+    keys = {"main", "status"}
+    if entry.data.get(CONF_POWER_ENTITY):
+        keys |= {
+            "protection",
+            "shutdown_at",
+            "running",
+            "problem",
+            "last_cycle_duration",
+            "last_cycle_energy",
+            "last_cycle_end",
+            "cycles",
+        }
+        if entry.options.get(CONF_PRICE_ENTITY):
+            keys.add("last_cycle_cost")
+    keys |= {"operating_hours", "operating_hours_since_maintenance"}
+    if float(entry.options.get(CONF_MAINTENANCE_H, 0)) > 0:
+        keys |= {"maintenance_due", "reset_maintenance"}
+    return keys
 
 
 class AdvancedDeviceEntity(Entity):

@@ -10,9 +10,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import CONF_ICONS, CONF_POWER_ENTITY, CONF_PROFILE, CONF_SWITCH_ENTITY, DOMAIN
+from .const import CONF_ICONS, CONF_PROFILE, CONF_SWITCH_ENTITY, DOMAIN
 from .core.profiles import get_profile
-from .entity import AdvancedDeviceEntity
+from .entity import AdvancedDeviceEntity, expected_keys
 from .runtime import AdvancedDeviceConfigEntry
 
 
@@ -22,8 +22,9 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Add the main switch, and the shutdown lock when a power sensor exists."""
+    keys = expected_keys(entry)
     entities: list[SwitchEntity] = [AdvancedDeviceMainSwitch(entry)]
-    if entry.data.get(CONF_POWER_ENTITY):
+    if "protection" in keys:
         entities.append(AdvancedDeviceProtectionSwitch(entry))
     async_add_entities(entities)
 

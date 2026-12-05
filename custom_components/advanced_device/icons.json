@@ -11,6 +11,37 @@
       },
       "shutdown_at": {
         "default": "mdi:timer-off-outline"
+      },
+      "last_cycle_duration": {
+        "default": "mdi:timer-outline"
+      },
+      "last_cycle_energy": {
+        "default": "mdi:lightning-bolt"
+      },
+      "last_cycle_cost": {
+        "default": "mdi:cash"
+      },
+      "last_cycle_end": {
+        "default": "mdi:calendar-clock"
+      },
+      "cycles": {
+        "default": "mdi:counter"
+      },
+      "operating_hours": {
+        "default": "mdi:clock-outline"
+      },
+      "operating_hours_since_maintenance": {
+        "default": "mdi:tools"
+      }
+    },
+    "binary_sensor": {
+      "maintenance_due": {
+        "default": "mdi:wrench-alert"
+      }
+    },
+    "button": {
+      "reset_maintenance": {
+        "default": "mdi:wrench-check"
       }
     }
   }

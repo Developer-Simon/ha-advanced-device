@@ -189,6 +189,43 @@
       },
       "shutdown_at": {
         "name": "Shutdown at"
+      },
+      "last_cycle_duration": {
+        "name": "Last cycle duration"
+      },
+      "last_cycle_energy": {
+        "name": "Last cycle energy"
+      },
+      "last_cycle_cost": {
+        "name": "Last cycle cost"
+      },
+      "last_cycle_end": {
+        "name": "Last cycle end"
+      },
+      "cycles": {
+        "name": "Cycles"
+      },
+      "operating_hours": {
+        "name": "Operating hours"
+      },
+      "operating_hours_since_maintenance": {
+        "name": "Operating hours since maintenance"
+      }
+    },
+    "binary_sensor": {
+      "running": {
+        "name": "Running"
+      },
+      "problem": {
+        "name": "Problem"
+      },
+      "maintenance_due": {
+        "name": "Maintenance due"
+      }
+    },
+    "button": {
+      "reset_maintenance": {
+        "name": "Reset maintenance"
       }
     }
   },

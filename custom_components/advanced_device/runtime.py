@@ -157,6 +157,11 @@ class AdvancedDeviceRuntime:
     async def async_unlock_once(self) -> None:
         self._after_input(self.machine.unlock_once(_now()))
 
+    def reset_maintenance(self) -> None:
+        """Restart the operating-hours count since maintenance."""
+        self.machine.reset_maintenance()
+        self._after_input([])
+
     def set_protection(self, enabled: bool) -> None:
         """Enable or disable the shutdown lock. Raises ValueError if not allowed."""
         self.machine.set_protection(enabled)

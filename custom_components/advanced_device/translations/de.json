@@ -189,6 +189,43 @@
       },
       "shutdown_at": {
         "name": "Abschaltung um"
+      },
+      "last_cycle_duration": {
+        "name": "Letzte Zyklusdauer"
+      },
+      "last_cycle_energy": {
+        "name": "Letzte Zyklusenergie"
+      },
+      "last_cycle_cost": {
+        "name": "Letzte Zykluskosten"
+      },
+      "last_cycle_end": {
+        "name": "Letztes Zyklusende"
+      },
+      "cycles": {
+        "name": "Zyklen"
+      },
+      "operating_hours": {
+        "name": "Betriebsstunden gesamt"
+      },
+      "operating_hours_since_maintenance": {
+        "name": "Betriebsstunden seit Wartung"
+      }
+    },
+    "binary_sensor": {
+      "running": {
+        "name": "Läuft"
+      },
+      "problem": {
+        "name": "Problem"
+      },
+      "maintenance_due": {
+        "name": "Wartung fällig"
+      }
+    },
+    "button": {
+      "reset_maintenance": {
+        "name": "Wartung zurücksetzen"
       }
     }
   },
