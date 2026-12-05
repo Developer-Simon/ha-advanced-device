@@ -1,0 +1,71 @@
+from core.model import PlugState, PowerConfig, Status
+
+
+def test_plug_off_is_off(make):
+    m = make()
+    m.on_plug(0, PlugState.OFF)
+    assert m.status is Status.OFF
+
+
+def test_plug_unavailable(make):
+    m = make()
+    m.on_plug(0, PlugState.UNAVAILABLE)
+    assert m.status is Status.UNAVAILABLE
+
+
+def test_on_then_starting_then_running(make):
+    m = make()
+    m.on_plug(0, PlugState.ON)
+    assert m.status is Status.STARTING
+    m.on_power(0, 50)
+    assert m.next_wakeup() == 20
+    m.on_tick(20)
+    assert m.status is Status.RUNNING
+
+
+def test_idle_after_idle_duration(make):
+    m = make()
+    m.on_plug(0, PlugState.ON)
+    m.on_power(0, 5)
+    m.on_tick(30)
+    assert m.status is Status.IDLE
+
+
+def test_standby_after_standby_duration(make):
+    m = make()
+    m.on_plug(0, PlugState.ON)
+    m.on_power(0, 1)
+    m.on_tick(59)
+    assert m.status is Status.STARTING
+    m.on_tick(60)
+    assert m.status is Status.STANDBY
+
+
+def test_no_power_sensor_is_on(make):
+    m = make(has_power=False)
+    m.on_plug(0, PlugState.ON)
+    assert m.status is Status.ON
+
+
+def test_standby_zero_starts_on(make):
+    m = make(power=PowerConfig(0, 60, 30, 10, 20, 0))
+    m.on_plug(0, PlugState.ON)
+    assert m.status is Status.ON
+
+
+def test_power_unavailable_keeps_status(make):
+    m = make()
+    m.on_plug(0, PlugState.ON)
+    m.on_power(0, 50)
+    m.on_tick(20)
+    m.on_power(25, None)
+    assert m.status is Status.RUNNING
+
+
+def test_plug_off_resets_classifier(make):
+    m = make()
+    m.on_plug(0, PlugState.ON)
+    m.on_power(0, 50)
+    m.on_plug(10, PlugState.OFF)
+    m.on_plug(11, PlugState.ON)
+    assert m.status is Status.STARTING
